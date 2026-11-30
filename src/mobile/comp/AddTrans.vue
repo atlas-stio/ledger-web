@@ -143,6 +143,7 @@
 </template>
 
 <script>
+import { msg } from "../../utils/message.ts";
 import { Getcategory, AddTransactions } from "../../api/basic.js";
 import dayjs from "dayjs";
 
@@ -356,16 +357,16 @@ export default {
         },
         async onSubmit() {
             const err = this.validate();
-            if (err) return this.$message.error(err);
+            if (err) return msg.error(err);
 
             try {
                 await AddTransactions(this.buildPayload());
-                this.$message.success("添加成功");
+                msg.success("添加成功");
                 this.$globalBus.emit("onRefresh");
                 this.showBottom = false;
                 this.detailRows = [];
             } catch (e) {
-                this.$message.error(e.data?.metadata?.message || "提交失败");
+                msg.error(e.data?.metadata?.message || "提交失败");
             }
         },
     },

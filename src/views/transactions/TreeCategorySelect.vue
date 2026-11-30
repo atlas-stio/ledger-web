@@ -25,7 +25,7 @@
 </template>
 
 <script>
-import { Getcategory } from "@/api/basic.js";
+import { Getcategory } from "../../api/basic.js";
 
 export default {
     name: "CategoryPcAutoSelect",

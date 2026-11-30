@@ -15,13 +15,9 @@
                             placeholder="选择月份"
                             @change="onMonthPickerChange" />
                         <el-button-group>
-                            <el-button title="上个月" @click="changeMonth(-1)">
-                                <el-icon><ArrowLeft /></el-icon>
-                            </el-button>
+                            <el-button title="上个月" :icon="ArrowLeft" @click="changeMonth(-1)" />
                             <el-button @click="goToday">本月</el-button>
-                            <el-button title="下个月" @click="changeMonth(1)">
-                                <el-icon><ArrowRight /></el-icon>
-                            </el-button>
+                            <el-button title="下个月" :icon="ArrowRight" @click="changeMonth(1)" />
                         </el-button-group>
                         <el-input v-model="searchForm.keyword" clearable placeholder="备注" style="width: 160px" @keyup.enter="onSearch" />
                         <el-button type="primary" @click="onSearch">查询</el-button>

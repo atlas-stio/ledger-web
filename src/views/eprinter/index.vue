@@ -48,7 +48,7 @@
                                         <div v-if="incomeCategoryRows.length === 0" class="empty">本月暂无收入</div>
                                         <div v-for="row in incomeCategoryRows" :key="'i-' + row.categoryId" class="cat-item">
                                             <span class="cat-name">{{ row.categoryName }}</span>
-                                            <span class="fw-7 income">{{ formatAmount(row.amount) }}</span>
+                                            <span class="income">{{ formatAmount(row.amount) }}</span>
                                         </div>
                                         <div v-if="incomeCategoryRows.length > 0" class="cat-total">
                                             <span>收入合计</span>
@@ -61,7 +61,7 @@
                                         <div v-if="expenseCategoryRows.length === 0" class="empty">本月暂无支出</div>
                                         <div v-for="row in expenseCategoryRows" :key="'e-' + row.categoryId" class="cat-item">
                                             <span class="cat-name">{{ row.categoryName }}</span>
-                                            <span class="fw-7 expense">{{ formatAmount(row.amount) }}</span>
+                                            <span class="expense">{{ formatAmount(row.amount) }}</span>
                                         </div>
                                         <div v-if="expenseCategoryRows.length > 0" class="cat-total">
                                             <span>支出合计</span>

@@ -69,7 +69,7 @@ export const msg = {
 export default msg;
 
 // Basic usage
-// import { msg } from "@/utils/message.ts";
+// import { msg } from ".../utils/message.ts";
 
 // msg.success("保存成功");
 // msg.error("网络异常");

@@ -8,12 +8,11 @@ import { resolve } from "path";
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), "");
     const API_Endpoint = env.VITE_API_Endpoint;
-    const isProd = mode === "production";
 
     return {
         base: "/ledger/",
         esbuild: {
-            drop: isProd ? ["console", "debugger"] : [],
+            drop: ["console", "debugger"],
         },
         build: {
             outDir: "dist",
@@ -57,11 +56,6 @@ export default defineConfig(({ mode }) => {
                     changeOrigin: true,
                     secure: false,
                 },
-            },
-        },
-        resolve: {
-            alias: {
-                "@": resolve(__dirname, "src"),
             },
         },
     };

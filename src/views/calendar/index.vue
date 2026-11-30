@@ -16,13 +16,9 @@
                         :editable="false"
                         placeholder="选择月份" />
                     <el-button-group>
-                        <el-button title="上个月" @click="changeMonth(-1)">
-                            <el-icon><ArrowLeft /></el-icon>
-                        </el-button>
+                        <el-button title="上个月" :icon="ArrowLeft" @click="changeMonth(-1)" />
                         <el-button @click="goToday">本月</el-button>
-                        <el-button title="下个月" @click="changeMonth(1)">
-                            <el-icon><ArrowRight /></el-icon>
-                        </el-button>
+                        <el-button title="下个月" :icon="ArrowRight" @click="changeMonth(1)" />
                     </el-button-group>
                     <el-button type="primary" :icon="Refresh" :loading="loading" @click="loadSummary"> 刷新 </el-button>
                 </el-space>
@@ -61,7 +57,7 @@
         </div>
     </el-card>
 
-    <el-dialog v-model="detail.visible" :title="detail.title" width="420px" align-center>
+    <el-dialog :close-on-click-modal="false" v-model="detail.visible" :title="detail.title" width="420px" align-center>
         <div v-if="detail.day" class="detail-list">
             <div class="detail-row">
                 <span class="detail-label">

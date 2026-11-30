@@ -106,6 +106,8 @@ import { Refresh } from "@element-plus/icons-vue";
 import * as echarts from "echarts";
 import { withDelay } from "../../utils/common.js";
 import { getDetailList } from "../../api/basic.js";
+import { msg } from "../../utils/message.ts";
+
 export default {
     name: "DetailsPage",
     setup() {
@@ -230,7 +232,7 @@ export default {
                 }
             } catch (e) {
                 console.error(e);
-                this.$message.error("查询明细失败");
+                msg.error("查询明细失败");
             } finally {
                 this.loading = false;
             }
