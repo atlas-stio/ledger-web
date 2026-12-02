@@ -34,12 +34,15 @@
                 <button class="btn edit-btn">编辑</button>
             </div>
         </div>
+        <van-dialog v-model:show="showDeleteDialog" title="确认删除" show-cancel-button @confirm="onDeleteTransactions">
+            <div class="dialog-tip">确定要删除该记录吗？</div>
+        </van-dialog>
     </div>
 </template>
 
 <script>
 import dayjs from "dayjs";
-import { showConfirmDialog, showToast } from "vant";
+import { showConfirmDialog, showToast, showSuccessToast } from "vant";
 import { GetBillDetails, DelTransactions, Getcategory } from "../../api/basic.js";
 import { getCategoryPath } from "../../utils/category.js";
 
@@ -56,6 +59,7 @@ export default {
                 detail: [],
             },
             categoryName: "加载中...",
+            showDeleteDialog: false,
         };
     },
     mounted() {
@@ -67,7 +71,19 @@ export default {
             if (!time) return "";
             return dayjs(time).format("YYYY-MM-DD HH:mm:ss");
         },
-
+        async onDeleteTransactions() {
+            if (!this.currentDeleteItem) return;
+            try {
+                await DelTransactions(this.currentDeleteItem.id);
+                showSuccessToast("删除成功");
+                await this.onRefresh();
+            } catch (e) {
+                console.error(e);
+            } finally {
+                this.showDeleteDialog = false;
+                this.currentDeleteItem = null;
+            }
+        },
         async getCategoryList() {
             let categoryList = [];
             try {
@@ -115,19 +131,15 @@ export default {
         },
 
         async handleDelete() {
-            try {
-                await showConfirmDialog({
-                    title: "确认删除",
-                    message: "确定要删除这条账单记录吗？删除后无法恢复",
-                    confirmButtonText: "删除",
-                    cancelButtonText: "取消",
-                    confirmButtonColor: "#ee0a24",
-                });
-                await DelTransactions(this.billId);
-                this.$router.back();
-            } catch {
-                showToast("刷新失败");
-            }
+            await showConfirmDialog({
+                title: "确认删除",
+                message: "确定要删除这条账单记录吗？删除后无法恢复",
+                confirmButtonText: "删除",
+                cancelButtonText: "取消",
+                confirmButtonColor: "#ee0a24",
+            });
+            await DelTransactions(this.billId);
+            this.$router.back();
         },
     },
 };

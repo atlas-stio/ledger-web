@@ -5,7 +5,6 @@
         <van-tabbar route v-model="active">
             <!-- 账单：添加双击刷新 -->
             <van-tabbar-item to="/transactions" icon="balance-list" @dblclick="onBillDoubleClick"> 账单 </van-tabbar-item>
-
             <van-tabbar-item to="/overview" icon="info">报表</van-tabbar-item>
             <van-tabbar-item icon="records" @click.prevent="onAddTransactions">添加</van-tabbar-item>
             <van-tabbar-item to="/setting" icon="setting">设置</van-tabbar-item>
@@ -54,10 +53,13 @@ export default {
     height: 100vh;
     display: flex;
     flex-direction: column;
-    background-color: #e9ebee;
+    background-color: var(--color-background);
 }
+
 .page-content {
     flex: 1;
     overflow-y: auto;
+    padding-bottom: var(--van-tabbar-height, 50px);
+    box-sizing: border-box;
 }
 </style>
