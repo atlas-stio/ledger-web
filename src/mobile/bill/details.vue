@@ -1,22 +1,16 @@
 <template>
     <div class="details-container">
-        <van-nav-bar title="账单详情" left-arrow @click-left="$router.back()" right-text="刷新" @click-right="refreshData" />
-
+        <van-nav-bar title="账单详情" left-arrow @click-left="$router.replace({ name: 'MobileBill' })" right-text="刷新" @click-right="refreshData" />
         <div class="card-box">
-            <div class="title">{{ categoryName }}</div>
+            <div class="title text-black">{{ categoryName || "\u00A0" }}</div>
+            <div class="price" :class="amountClass(amountText)">{{ amountText || "\u00A0" }}</div>
+            <div class="label">时间：{{ formatTime(detailData.occ_time) || "\u00A0" }}</div>
+            <div class="label">备注：{{ detailData.remark || "\u00A0" }}</div>
 
-            <div class="price">{{ detailData.amount }}</div>
-            <div class="label">时间：{{ formatTime(detailData.occ_time) }}</div>
-            <div class="label">备注：{{ detailData.remark || "" }}</div>
-
-            <!-- 明细：名称 + 严格对齐 -->
             <div class="detail" v-if="detailData.detail && detailData.detail.length > 0">
-                明细
-                <div class="detail-item" v-for="(item, index) in detailData.detail" :key="index">
-                    <!-- 商品名称 -->
-                    <span class="d-name">{{ item.name }}</span>
-
-                    <!-- 对齐区域：等宽布局，符号全部对齐 -->
+                <div>明细：</div>
+                <div class="detail-item" v-for="(item, index) in displayDetailRows" :key="index">
+                    <span class="d-name">{{ item.name || "\u00A0" }}</span>
                     <span class="d-align-box">
                         <span class="part">{{ item.quantity }}{{ item.unit }}</span>
                         <span class="sign">×</span>
@@ -27,27 +21,41 @@
                 </div>
             </div>
 
-            <div class="divider"></div>
+            <div class="divider" />
 
             <div class="btn-group">
                 <button class="btn delete-btn" @click="handleDelete">删除</button>
-                <button class="btn edit-btn">编辑</button>
+                <button class="btn edit-btn" :disabled="editing" @click="openEdit">
+                    <van-loading v-if="editing" size="16" color="#fff" />
+                    <span v-else>编辑</span>
+                </button>
             </div>
         </div>
-        <van-dialog v-model:show="showDeleteDialog" title="确认删除" show-cancel-button @confirm="onDeleteTransactions">
-            <div class="dialog-tip">确定要删除该记录吗？</div>
-        </van-dialog>
+
+        <!-- 编辑容器 -->
+        <EditTrans ref="editTrans" @success="onRefresh" />
     </div>
 </template>
 
 <script>
 import dayjs from "dayjs";
-import { showConfirmDialog, showToast, showSuccessToast } from "vant";
+import { showConfirmDialog, showToast } from "vant";
 import { GetBillDetails, DelTransactions, Getcategory } from "../../api/basic.js";
 import { getCategoryPath } from "../../utils/category.js";
+import EditTrans from "../comp/EditTrans.vue";
+
+// 明细占位行：与真实行结构一致，保证首次渲染高度与数据到达后一致
+const EMPTY_DETAIL_ROW = {
+    name: "",
+    quantity: "",
+    unit: "",
+    price: "",
+    total: "",
+};
 
 export default {
     name: "MobileBillDetails",
+    components: { EditTrans },
     data() {
         return {
             billId: "",
@@ -58,9 +66,28 @@ export default {
                 remark: "",
                 detail: [],
             },
-            categoryName: "加载中...",
-            showDeleteDialog: false,
+            // 初始不用"加载中..."，避免文字长度变化导致布局跳动
+            categoryName: "",
+
+            editing: false,
         };
+    },
+    computed: {
+        // 金额展示：正数加 +，负数原样，空返回空
+        amountText() {
+            const raw = this.detailData.amount;
+            if (raw === "" || raw === null || raw === undefined) return "";
+            const num = Number(raw);
+            if (isNaN(num)) return String(raw);
+            if (num > 0) return `+${raw}`;
+            return String(raw);
+        },
+        // 明细展示：有数据用数据，无数据时返回 1 条空白占位行（结构、高度完全一致）
+        displayDetailRows() {
+            const rows = this.detailData.detail;
+            if (Array.isArray(rows) && rows.length > 0) return rows;
+            return [EMPTY_DETAIL_ROW];
+        },
     },
     mounted() {
         this.billId = this.$route.params.id;
@@ -71,19 +98,12 @@ export default {
             if (!time) return "";
             return dayjs(time).format("YYYY-MM-DD HH:mm:ss");
         },
-        async onDeleteTransactions() {
-            if (!this.currentDeleteItem) return;
-            try {
-                await DelTransactions(this.currentDeleteItem.id);
-                showSuccessToast("删除成功");
-                await this.onRefresh();
-            } catch (e) {
-                console.error(e);
-            } finally {
-                this.showDeleteDialog = false;
-                this.currentDeleteItem = null;
-            }
+        amountClass(amount) {
+            const n = Number(amount);
+            if (Number.isNaN(n) || n === 0) return "";
+            return n > 0 ? "text-red" : "text-1";
         },
+
         async getCategoryList() {
             let categoryList = [];
             try {
@@ -124,22 +144,44 @@ export default {
                 localStorage.removeItem("category");
                 showToast("刷新中...");
                 await this.getBillDetail();
-                showToast("刷新成功");
             } catch {
                 showToast("刷新失败");
             }
         },
 
         async handleDelete() {
-            await showConfirmDialog({
-                title: "确认删除",
-                message: "确定要删除这条账单记录吗？删除后无法恢复",
-                confirmButtonText: "删除",
-                cancelButtonText: "取消",
-                confirmButtonColor: "#ee0a24",
-            });
-            await DelTransactions(this.billId);
-            this.$router.back();
+            try {
+                await showConfirmDialog({
+                    title: "确认删除",
+                    message: "确定要删除这条账单记录吗？删除后无法恢复",
+                    confirmButtonText: "删除",
+                    cancelButtonText: "取消",
+                    confirmButtonColor: "#ee0a24",
+                });
+                await DelTransactions(this.billId);
+                this.$router.back();
+            } catch (err) {
+                if (err === "cancel") {
+                    return;
+                }
+                console.error("删除失败：", err);
+            }
+        },
+
+        async openEdit() {
+            if (!this.billId || this.editing) return;
+            this.editing = true;
+            try {
+                await this.$refs.editTrans.onOpenDialog(this.billId);
+            } catch (e) {
+                console.error("打开编辑失败", e);
+            } finally {
+                this.editing = false;
+            }
+        },
+
+        async onRefresh() {
+            await this.getBillDetail();
         },
     },
 };
@@ -150,12 +192,12 @@ export default {
     height: 100vh;
     display: flex;
     flex-direction: column;
-    background-color: #e9ebee;
+    background-color: var(--color-background);
 }
 .card-box {
     background: #fff;
     border-radius: 8px;
-    margin: 16px;
+    margin: 12px;
     padding: 20px;
 }
 .title {
@@ -163,27 +205,28 @@ export default {
     font-size: 16px;
     margin-top: 50px;
     margin-bottom: 12px;
+    min-height: 22px; /* 固定高度，占位不塌陷 */
 }
 .price {
     text-align: center;
     font-size: 24px;
     font-weight: bold;
-    color: #333;
     margin-top: 20px;
     margin-bottom: 20px;
+    min-height: 32px; /* 固定高度 */
 }
 .label {
     font-size: 14px;
     color: #666;
     text-align: left;
-    margin-bottom: 20px;
+    margin-bottom: 8px;
+    min-height: 20px;
 }
 
-/* 明细布局 - 超强对齐 */
+/* 明细布局 */
 .detail {
     font-size: 14px;
     color: #666;
-    margin-bottom: 20px;
 
     .detail-item {
         display: flex;
@@ -191,15 +234,16 @@ export default {
         align-items: center;
         margin-top: 8px;
         color: #333;
+        min-height: 20px; /* 每条明细固定高度，占位行同样生效 */
     }
 
     .d-name {
         font-weight: 500;
         flex-shrink: 0;
         margin-right: 12px;
+        min-width: 40px; /* 占位时宽度不塌 */
     }
 
-    /* 对齐核心容器 */
     .d-align-box {
         display: flex;
         align-items: center;
@@ -207,14 +251,11 @@ export default {
         flex-shrink: 0;
     }
 
-    /* 每一段固定宽度 */
     .part {
         display: inline-block;
-        width: 40px;
         text-align: right;
     }
 
-    /* 符号居中 */
     .sign {
         width: 12px;
         text-align: center;
@@ -243,6 +284,9 @@ export default {
     font-size: 14px;
     border: none;
     cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 .delete-btn {
     background-color: #f5f5f5;
@@ -251,5 +295,9 @@ export default {
 .edit-btn {
     background-color: #409eff;
     color: #fff;
+}
+.edit-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 </style>

@@ -52,7 +52,7 @@ export default {
         amountClass(amount) {
             const n = Number(amount);
             if (Number.isNaN(n) || n === 0) return "";
-            return n > 0 ? "red" : "";
+            return n > 0 ? "text-red" : "text-black";
         },
         /* ============================================================
          *  一、初始化 / 刷新
@@ -334,7 +334,7 @@ export default {
         <van-list v-model:loading="loading" :finished="finished" finished-text="没有更多了" @load="onLoad" :offset="100">
             <div v-for="group in groupedTransactions" :key="group.key" class="card-box">
                 <div class="date-title">
-                    <span>{{ group.dateText }}</span>
+                    <span style="color: #303030">{{ group.dateText }}</span>
                     <div class="amount-row">
                         <span v-if="group.income > 0">收 {{ formatAmount(group.income) }}</span>
                         <span v-if="group.expense > 0">支 {{ formatAmount(group.expense) }}</span>
@@ -346,7 +346,7 @@ export default {
                     <div class="item" v-for="item in group.items" :key="item.id" @click="toDetail(item.id)">
                         <!-- 左侧：分类 + 时间备注（靠上） -->
                         <div class="item-left">
-                            <div class="item-category">
+                            <div class="item-category text-black">
                                 {{ item.category_title || "未知分类" }}
                             </div>
                             <div class="item-sub-info">
@@ -438,7 +438,6 @@ export default {
 
 .item-category {
     font-size: 15px;
-    color: #000;
 }
 
 .item-sub-info {
@@ -461,13 +460,5 @@ export default {
     font-weight: 600;
     flex-shrink: 0;
     align-self: center;
-}
-
-.red {
-    color: var(--color-expense);
-}
-
-.expense-text {
-    color: var(--color-expense);
 }
 </style>
