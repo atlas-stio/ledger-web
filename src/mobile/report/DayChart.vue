@@ -11,7 +11,7 @@
 <script>
 import { GetChartDay, GetChartMonth } from "../../api/basic.js";
 import { withDelay } from "../../utils/common.js";
-import * as echarts from "echarts";
+import echarts from "../../utils/echarts.js";
 
 const TYPE_OPTIONS = [
     { value: "expense", label: "支出", color: "#f56c6c" },

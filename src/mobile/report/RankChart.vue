@@ -10,7 +10,7 @@
 <script>
 import { GetChartExpenseRank } from "../../api/basic.js";
 import { withDelay } from "../../utils/common.js";
-import * as echarts from "echarts";
+import echarts from "../../utils/echarts.js";
 
 const EXPENSE_COLOR = "#f56c6c";
 const INCOME_COLOR = "#36cbcb";

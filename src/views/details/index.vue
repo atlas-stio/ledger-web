@@ -103,7 +103,7 @@
 </template>
 <script>
 import { Refresh } from "@element-plus/icons-vue";
-import * as echarts from "echarts";
+import echarts from "../../utils/echarts.js";
 import { withDelay } from "../../utils/common.js";
 import { getDetailList } from "../../api/basic.js";
 import { msg } from "../../utils/message.ts";

@@ -16,7 +16,7 @@
 import { GetChartExpenseRank } from "../../../api/basic.js";
 import { withDelay } from "../../../utils/common.js";
 import { setRouteQuery, getRouteQuery } from "../../../utils/routeQuery";
-import * as echarts from "echarts";
+import echarts from "../../../utils/echarts.js";
 
 const EXPENSE_COLOR = "#5B8FF9";
 const INCOME_COLOR = "#5AD8A6";

@@ -12,7 +12,7 @@
 import { GetChartDay, GetChartMonth, GetChartYear } from "../../../api/basic.js";
 import { withDelay } from "../../../utils/common.js";
 import { setRouteQuery, getRouteQuery } from "../../../utils/routeQuery";
-import * as echarts from "echarts";
+import echarts from "../../../utils/echarts.js";
 
 // 按 from/to 跨度自动选接口：
 //   ≤62 天     → chart/day   （X 轴 MM-DD）

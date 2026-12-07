@@ -34,6 +34,9 @@
 
         <!-- 编辑容器 -->
         <EditTrans ref="editTrans" @success="onRefresh" />
+
+        <!-- 引入dialog会引入样式，否则showConfirmDialog会丢失样式 -->
+        <van-dialog />
     </div>
 </template>
 

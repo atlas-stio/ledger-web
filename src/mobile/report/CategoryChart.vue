@@ -26,7 +26,7 @@
 <script>
 import { GetChartCategory } from "../../api/basic.js";
 import { withDelay } from "../../utils/common.js";
-import * as echarts from "echarts";
+import echarts from "../../utils/echarts.js";
 
 const TYPE_CONFIG = {
     expense: {
