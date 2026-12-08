@@ -1,3 +1,4 @@
+<!-- src/mobile/bill/details.vue -->
 <template>
     <div class="details-container">
         <van-nav-bar title="账单详情" left-arrow @click-left="$router.replace({ name: 'MobileBill' })" right-text="刷新" @click-right="refreshData" />

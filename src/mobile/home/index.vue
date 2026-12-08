@@ -1,9 +1,13 @@
+<!-- src/mobile/home/index.vue -->
 <template>
     <div class="home-container">
-        <router-view class="page-content" />
+        <router-view v-slot="{ Component }">
+            <keep-alive :include="['AccountListMob']">
+                <component :is="Component" class="page-content" />
+            </keep-alive>
+        </router-view>
 
         <van-tabbar route v-model="active">
-            <!-- 账单：添加双击刷新 -->
             <van-tabbar-item to="/transactions" icon="balance-list" @dblclick="onBillDoubleClick"> 账单 </van-tabbar-item>
             <van-tabbar-item to="/overview" icon="info">报表</van-tabbar-item>
             <van-tabbar-item icon="records" @click.prevent="onAddTransactions">添加</van-tabbar-item>

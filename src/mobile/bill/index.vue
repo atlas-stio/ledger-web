@@ -1,14 +1,17 @@
+<!-- src/mobile/bill/index.vue -->
 <script>
 import dayjs from "dayjs";
 import { GetTransactions, Getcategory } from "../../api/basic.js";
 import { withDelay, convertToLimitOffset } from "../../utils/common.js";
 import { getCategoryPath } from "../../utils/category.js";
+import keepAliveScroll from "../../mixins/keepAliveScroll.js";
 
 import { List as VanList, BackTop as VanBackTop } from "vant";
 
 export default {
     name: "AccountListMob",
     components: { VanList, VanBackTop },
+    mixins: [keepAliveScroll],
     data() {
         return {
             dateMode: "normal",
@@ -29,10 +32,10 @@ export default {
 
     created() {
         // 非响应式内部缓存，放实例属性避免 Vue 深度劫持
-        this._idSet = new Set(); // 已存在 id 集合（String）
-        this._groupIndex = new Map(); // 日期 key -> group 对象
-        this._tsCache = new Map(); // id(String) -> 时间戳
-        this._fetching = false; // 独立防重入标志，不与 van-list 的 loading 抢
+        this._idSet = new Set();
+        this._groupIndex = new Map();
+        this._tsCache = new Map();
+        this._fetching = false;
 
         this.$globalBus.on("onRefresh", this.onRefresh);
         this.initPage();
@@ -49,11 +52,20 @@ export default {
             if (typeof bus.off === "function") bus.off("onRefresh", this.onRefresh);
             else if (typeof bus.$off === "function") bus.$off("onRefresh", this.onRefresh);
         },
+
         amountClass(amount) {
             const n = Number(amount);
             if (Number.isNaN(n) || n === 0) return "";
             return n > 0 ? "text-red" : "text-black";
         },
+
+        /* ============================================================
+         *  覆盖 mixin：滚动容器是组件根节点 .transaction-list-page
+         * ============================================================ */
+        getScrollEl() {
+            return this.$el || document.querySelector(".transaction-list-page");
+        },
+
         /* ============================================================
          *  一、初始化 / 刷新
          * ============================================================ */
@@ -69,6 +81,7 @@ export default {
         async onRefresh() {
             this.reqToken++;
             this.resetListState();
+            this.resetScroll(); // 数据变了，回到顶部
             try {
                 await this.ensureCategoryCache(true);
             } catch (e) {
@@ -81,7 +94,7 @@ export default {
             this.page = 1;
             this.finished = false;
             this.loading = false;
-            this._fetching = false; // 刷新时同步复位锁，避免 onRefresh 的 onLoad 被挡
+            this._fetching = false;
             this.transactions = [];
             this.groupedTransactions = [];
             this._idSet = new Set();
@@ -93,8 +106,6 @@ export default {
          *  二、滑动加载（van-list @load）
          * ============================================================ */
         async onLoad() {
-            // v-model:loading 绑定后，van-list 已在触发 @load 前置 loading = true
-            // 这里不能判断 this.loading
             if (this.finished) return;
             if (this._fetching) return;
             this._fetching = true;
@@ -113,7 +124,7 @@ export default {
                     // 过期请求不要动锁，否则会误放新请求的 _fetching
                     if (token !== this.reqToken) return;
                     this._fetching = false;
-                    this.loading = false; // 通知 van-list：这轮拉完了，可以继续触发
+                    this.loading = false;
                     this.refreshing = false;
                 });
             }
@@ -124,9 +135,7 @@ export default {
             const params = convertToLimitOffset(snapPage, this.pageSize);
             const res = await withDelay(() => GetTransactions(params));
 
-            if (token !== this.reqToken) {
-                return;
-            }
+            if (token !== this.reqToken) return;
 
             const resp = res?.payload?.items || [];
 
@@ -146,7 +155,7 @@ export default {
         },
 
         /* ============================================================
-         *  三、增量合并（核心：正常路径 O(k)，异常回退 O(n log n)）
+         *  三、增量合并（正常路径 O(k)，异常回退 O(n log n)）
          * ============================================================ */
         mergeIncremental(list) {
             if (!Array.isArray(list) || !list.length) return;
@@ -320,9 +329,10 @@ export default {
         },
 
         /* ============================================================
-         *  七、交互 / 删除
+         *  七、交互
          * ============================================================ */
         toDetail(id) {
+            // 离开时 mixin 的 deactivated 会自动保存滚动位置
             this.$router.push({ path: `/bill/${id}` });
         },
     },

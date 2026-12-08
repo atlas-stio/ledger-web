@@ -1,16 +1,15 @@
+<!-- src/mobile/layout/index.vue -->
 <template>
-    <div>
-        <div>
-            <main>
-                <router-view />
-            </main>
-        </div>
-    </div>
+    <router-view v-slot="{ Component }">
+        <keep-alive :include="['HomeIndexMob']">
+            <component :is="Component" />
+        </keep-alive>
+    </router-view>
 </template>
 
 <script>
 export default {
-    name: "HomeIndex",
+    name: "MobileLayout",
     components: {},
     props: {},
     data() {
