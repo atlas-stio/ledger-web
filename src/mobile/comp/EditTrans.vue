@@ -1,3 +1,4 @@
+<!-- src/mobile/comp/EditTrans.vue -->
 <template>
     <TransForm
         v-model:show="show"
@@ -90,7 +91,6 @@ export default {
                 });
                 msg.success("更新成功");
                 this.show = false;
-                // 通知父组件执行刷新
                 this.$emit("success");
             } catch (e) {
                 msg.error(e.data?.metadata?.message || "提交失败");

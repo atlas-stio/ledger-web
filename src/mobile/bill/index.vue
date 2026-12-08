@@ -1,12 +1,11 @@
 <!-- src/mobile/bill/index.vue -->
 <script>
 import dayjs from "dayjs";
-import { GetTransactions, Getcategory } from "../../api/basic.js";
+import { List as VanList, BackTop as VanBackTop } from "vant";
+import { GetTransactions, Getcategory, GetBillDetails } from "../../api/basic.js";
 import { withDelay, convertToLimitOffset } from "../../utils/common.js";
 import { getCategoryPath } from "../../utils/category.js";
 import keepAliveScroll from "../../mixins/keepAliveScroll.js";
-
-import { List as VanList, BackTop as VanBackTop } from "vant";
 
 export default {
     name: "AccountListMob",
@@ -19,25 +18,27 @@ export default {
             finished: false,
             refreshing: false,
 
-            // 分页（偏移量 + 页大小）
+            // 分页参数
             page: 1,
             pageSize: 20,
             reqToken: 0,
 
-            // 数据
+            // 列表数据
             transactions: [],
             groupedTransactions: [],
         };
     },
 
     created() {
-        // 非响应式内部缓存，放实例属性避免 Vue 深度劫持
+        // 内部缓存，非响应式
         this._idSet = new Set();
-        this._groupIndex = new Map();
         this._tsCache = new Map();
         this._fetching = false;
 
+        // 全局事件
         this.$globalBus.on("onRefresh", this.onRefresh);
+        this.$globalBus.on("onDeleteTransaction", this.removeTransaction);
+        this.$globalBus.on("onUpdateTransaction", this.updateTransaction);
         this.initPage();
     },
 
@@ -46,29 +47,32 @@ export default {
     },
 
     methods: {
+        // 解绑全局事件
         cleanupGlobalBus() {
             const bus = this.$globalBus;
             if (!bus) return;
-            if (typeof bus.off === "function") bus.off("onRefresh", this.onRefresh);
-            else if (typeof bus.$off === "function") bus.$off("onRefresh", this.onRefresh);
+            const off = (evt, fn) => {
+                if (typeof bus.off === "function") bus.off(evt, fn);
+                else if (typeof bus.$off === "function") bus.$off(evt, fn);
+            };
+            off("onRefresh", this.onRefresh);
+            off("onDeleteTransaction", this.removeTransaction);
+            off("onUpdateTransaction", this.updateTransaction);
         },
 
+        // 金额颜色
         amountClass(amount) {
             const n = Number(amount);
             if (Number.isNaN(n) || n === 0) return "";
             return n > 0 ? "text-red" : "text-black";
         },
 
-        /* ============================================================
-         *  覆盖 mixin：滚动容器是组件根节点 .transaction-list-page
-         * ============================================================ */
+        // 滚动容器（供 keepAliveScroll 使用）
         getScrollEl() {
             return this.$el || document.querySelector(".transaction-list-page");
         },
 
-        /* ============================================================
-         *  一、初始化 / 刷新
-         * ============================================================ */
+        // 初始化
         async initPage() {
             try {
                 await this.ensureCategoryCache();
@@ -78,10 +82,11 @@ export default {
             await this.onLoad();
         },
 
+        // 全量刷新：清空、回顶、重拉
         async onRefresh() {
             this.reqToken++;
             this.resetListState();
-            this.resetScroll(); // 数据变了，回到顶部
+            this.resetScroll();
             try {
                 await this.ensureCategoryCache(true);
             } catch (e) {
@@ -90,6 +95,7 @@ export default {
             await this.onLoad();
         },
 
+        // 重置列表状态
         resetListState() {
             this.page = 1;
             this.finished = false;
@@ -98,13 +104,10 @@ export default {
             this.transactions = [];
             this.groupedTransactions = [];
             this._idSet = new Set();
-            this._groupIndex = new Map();
             this._tsCache = new Map();
         },
 
-        /* ============================================================
-         *  二、滑动加载（van-list @load）
-         * ============================================================ */
+        // 加载下一页
         async onLoad() {
             if (this.finished) return;
             if (this._fetching) return;
@@ -115,13 +118,9 @@ export default {
                 await this.loadNextPage(token);
             } catch (e) {
                 console.error("加载失败", e);
-                // 失败时停止自动加载，避免 van-list 死循环重试打爆接口
-                if (token === this.reqToken) {
-                    this.finished = true;
-                }
+                if (token === this.reqToken) this.finished = true;
             } finally {
                 this.$nextTick(() => {
-                    // 过期请求不要动锁，否则会误放新请求的 _fetching
                     if (token !== this.reqToken) return;
                     this._fetching = false;
                     this.loading = false;
@@ -130,6 +129,7 @@ export default {
             }
         },
 
+        // 请求一页并合并
         async loadNextPage(token) {
             const snapPage = this.page;
             const params = convertToLimitOffset(snapPage, this.pageSize);
@@ -138,8 +138,6 @@ export default {
             if (token !== this.reqToken) return;
 
             const resp = res?.payload?.items || [];
-
-            // 补分类名
             const categoryList = this.getCategoryCache();
             for (const item of resp) {
                 item.category_title = getCategoryPath(categoryList, item.category_id) || "未知分类";
@@ -147,20 +145,14 @@ export default {
 
             this.mergeIncremental(resp);
 
-            if (resp.length < this.pageSize) {
-                this.finished = true;
-            } else {
-                this.page++;
-            }
+            if (resp.length < this.pageSize) this.finished = true;
+            else this.page++;
         },
 
-        /* ============================================================
-         *  三、增量合并（正常路径 O(k)，异常回退 O(n log n)）
-         * ============================================================ */
+        // 增量合并（按时间顺序追加或重建）
         mergeIncremental(list) {
             if (!Array.isArray(list) || !list.length) return;
 
-            // 1. 去重（String(id)），构建 fresh
             const fresh = [];
             for (const item of list) {
                 const sid = String(item.id);
@@ -171,65 +163,24 @@ export default {
             }
             if (!fresh.length) return;
 
-            // 2. 判断能否纯追加：新数据首条 <= 现有末条（正常分页）
             const last = this.transactions[this.transactions.length - 1];
             const firstNewTs = this.getTs(fresh[0]);
             const lastTs = last ? this.getTs(last) : Infinity;
 
             if (!last || firstNewTs <= lastTs) {
-                this.appendTransactions(fresh); // 正常路径：O(k)
+                for (const item of fresh) this.transactions.push(item);
             } else {
-                this.rebuildAll(this.transactions.concat(fresh)); // 乱序回退：O(n log n)
-            }
-        },
-
-        appendTransactions(fresh) {
-            for (const item of fresh) this.transactions.push(item);
-            this.appendToGroups(fresh);
-        },
-
-        /** 增量分组：只触碰受影响的组，不重建其它组 */
-        appendToGroups(fresh) {
-            const groups = this.groupedTransactions;
-            const touched = new Set();
-
-            for (const item of fresh) {
-                const key = this.getDateKey(item.occ_time);
-                let group = this._groupIndex.get(key);
-                if (!group) {
-                    // 正常路径下新组一定在末尾（fresh desc 且首条 <= 末条）
-                    group = {
-                        key,
-                        dateText: this.formatSmartDate(item.occ_time),
-                        items: [],
-                        income: 0,
-                        expense: 0,
-                    };
-                    this._groupIndex.set(key, group);
-                    groups.push(group);
-                }
-                group.items.push(item);
-                const amt = Number(item.amount) || 0;
-                if (amt > 0) group.income += amt;
-                else if (amt < 0) group.expense += Math.abs(amt);
-                touched.add(group);
+                this.transactions = this.transactions.concat(fresh);
+                this.transactions.sort((a, b) => this.getTs(b) - this.getTs(a));
             }
 
-            // 仅对触碰到的组做组内稳定排序（通常 1~2 组，代价可忽略）
-            for (const g of touched) {
-                if (g.items.length > 1) {
-                    g.items.sort((a, b) => this.getTs(b) - this.getTs(a));
-                }
-            }
+            this.rebuildGroups();
         },
 
-        /** 异常路径：全量排序 + 全量重建 */
-        rebuildAll(allList) {
-            allList.sort((a, b) => this.getTs(b) - this.getTs(a));
-            this.transactions = allList;
-
+        // 根据 transactions 重建分组（整体替换，保证响应式）
+        rebuildGroups() {
             const groupMap = new Map();
-            for (const item of allList) {
+            for (const item of this.transactions) {
                 const key = this.getDateKey(item.occ_time);
                 if (!groupMap.has(key)) {
                     groupMap.set(key, {
@@ -254,12 +205,74 @@ export default {
             groups.sort((a, b) => this.getTs(b.items[0]) - this.getTs(a.items[0]));
 
             this.groupedTransactions = groups;
-            this._groupIndex = new Map(groups.map((g) => [g.key, g]));
         },
 
-        /* ============================================================
-         *  四、时间 / 分组 key（带缓存）
-         * ============================================================ */
+        // 局部删除，保持位置
+        removeTransaction(id) {
+            const sid = String(id);
+            if (!sid || sid === "undefined" || !this._idSet.has(sid)) return;
+
+            this._idSet.delete(sid);
+            this._tsCache.delete(sid);
+
+            const idx = this.transactions.findIndex((it) => String(it.id) === sid);
+            if (idx === -1) return;
+            this.transactions.splice(idx, 1);
+
+            this.rebuildGroups();
+
+            this.$nextTick(() => {
+                if (this.scrollEl) this.liveScrollTop = this.scrollEl.scrollTop;
+            });
+        },
+
+        // 局部更新，保持位置
+        async updateTransaction(id) {
+            const sid = String(id);
+            if (!sid || sid === "undefined" || !this._idSet.has(sid)) return;
+
+            let data;
+            try {
+                const res = await GetBillDetails(sid);
+                data = res?.payload;
+            } catch (e) {
+                console.error("获取最新账单失败", e);
+                return;
+            }
+            if (!data) return;
+
+            // 详情接口不返回 id，手动补回
+            // TODO 建议后端返回
+            data.id = id;
+
+            // 详情返回 cid，列表用 category_id
+            if (data.category_id === undefined && data.cid !== undefined) {
+                data.category_id = data.cid;
+            }
+
+            // 补分类名
+            const categoryList = this.getCategoryCache();
+            const categoryId = data.category_id ?? data.cid;
+            data.category_title = getCategoryPath(categoryList, categoryId) || "未知分类";
+
+            // 替换 transactions 中的对应项
+            const idx = this.transactions.findIndex((it) => String(it.id) === sid);
+            if (idx === -1) return;
+            this.transactions.splice(idx, 1, data);
+
+            // 更新时间戳缓存
+            this._tsCache.set(sid, this.parseTime(data.occ_time).getTime());
+
+            // 重建分组
+            this.rebuildGroups();
+
+            // 同步滚动位置
+            this.$nextTick(() => {
+                if (this.scrollEl) this.liveScrollTop = this.scrollEl.scrollTop;
+            });
+        },
+
+        // 取时间戳（带缓存）
         getTs(item) {
             const key = String(item.id);
             const cached = this._tsCache.get(key);
@@ -269,43 +282,42 @@ export default {
             return ts;
         },
 
+        // 日期 key（YYYY-MM-DD）
         getDateKey(time) {
             return dayjs(this.parseTime(time)).format("YYYY-MM-DD");
         },
 
+        // 统一转 Date
         parseTime(time) {
             if (time instanceof Date) return time;
             if (dayjs.isDayjs(time)) return time.toDate();
             return dayjs(time).toDate();
         },
 
-        /* ============================================================
-         *  五、格式化
-         * ============================================================ */
+        // 只显示时分
         formatTimeOnly(time) {
             return dayjs(this.parseTime(time)).format("HH:mm");
         },
 
+        // 智能日期：MM月DD日 星期X（今天/昨天）
         formatSmartDate(time) {
             const target = dayjs(this.parseTime(time));
             const today = dayjs().startOf("day");
             const diffDays = target.startOf("day").diff(today, "day");
             const weekMap = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 
-            // normal 默认：MM月DD日 星期X（今天/昨天），不带年份
             let text = `${target.format("MM月DD日")} ${weekMap[target.day()]}`;
             if (diffDays === 0) text += "（今天）";
             else if (diffDays === -1) text += "（昨天）";
             return text;
         },
 
+        // 金额保留两位
         formatAmount(v) {
             return (Number(v) || 0).toFixed(2);
         },
 
-        /* ============================================================
-         *  六、分类缓存
-         * ============================================================ */
+        // 读分类缓存
         getCategoryCache() {
             const raw = sessionStorage.getItem("category");
             if (!raw) return [];
@@ -317,22 +329,22 @@ export default {
             }
         },
 
+        // 确保分类缓存存在
         async ensureCategoryCache(force = false) {
             if (!force && sessionStorage.getItem("category")) return;
             await this.loadAllCategory();
         },
 
+        // 加载全部分类并缓存
         async loadAllCategory() {
             const [res1, res2] = await Promise.all([Getcategory({ direction: 2 }), Getcategory({ direction: 1 })]);
             const all = [...(res1?.payload?.items || []), ...(res2?.payload?.items || [])];
             sessionStorage.setItem("category", JSON.stringify(all));
         },
 
-        /* ============================================================
-         *  七、交互
-         * ============================================================ */
+        // 跳转详情
         toDetail(id) {
-            // 离开时 mixin 的 deactivated 会自动保存滚动位置
+            if (!id) return;
             this.$router.push({ path: `/bill/${id}` });
         },
     },
@@ -354,7 +366,6 @@ export default {
 
                 <div class="card-content">
                     <div class="item" v-for="item in group.items" :key="item.id" @click="toDetail(item.id)">
-                        <!-- 左侧：分类 + 时间备注（靠上） -->
                         <div class="item-left">
                             <div class="item-category text-black">
                                 {{ item.category_title || "未知分类" }}
@@ -460,6 +471,7 @@ export default {
     color: #999;
     margin-right: 10px;
 }
+
 .item-remark {
     font-size: 12px;
     color: #999;

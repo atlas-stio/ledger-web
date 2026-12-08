@@ -1,3 +1,4 @@
+<!-- src/mobile/comp/AddTrans.vue -->
 <template>
     <TransForm
         v-model:show="show"

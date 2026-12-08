@@ -33,10 +33,8 @@
             </div>
         </div>
 
-        <!-- 编辑容器 -->
-        <EditTrans ref="editTrans" @success="onRefresh" />
+        <EditTrans ref="editTrans" @success="onEditSuccess" />
 
-        <!-- 引入dialog会引入样式，否则showConfirmDialog会丢失样式 -->
         <van-dialog />
     </div>
 </template>
@@ -48,7 +46,6 @@ import { GetBillDetails, DelTransactions, Getcategory } from "../../api/basic.js
 import { getCategoryPath } from "../../utils/category.js";
 import EditTrans from "../comp/EditTrans.vue";
 
-// 明细占位行：与真实行结构一致，保证首次渲染高度与数据到达后一致
 const EMPTY_DETAIL_ROW = {
     name: "",
     quantity: "",
@@ -70,14 +67,11 @@ export default {
                 remark: "",
                 detail: [],
             },
-            // 初始不用"加载中..."，避免文字长度变化导致布局跳动
             categoryName: "",
-
             editing: false,
         };
     },
     computed: {
-        // 金额展示：正数加 +，负数原样，空返回空
         amountText() {
             const raw = this.detailData.amount;
             if (raw === "" || raw === null || raw === undefined) return "";
@@ -86,7 +80,6 @@ export default {
             if (num > 0) return `+${raw}`;
             return String(raw);
         },
-        // 明细展示：有数据用数据，无数据时返回 1 条空白占位行（结构、高度完全一致）
         displayDetailRows() {
             const rows = this.detailData.detail;
             if (Array.isArray(rows) && rows.length > 0) return rows;
@@ -162,12 +155,13 @@ export default {
                     cancelButtonText: "取消",
                     confirmButtonColor: "#ee0a24",
                 });
+                const deletedId = this.billId;
                 await DelTransactions(this.billId);
+                // ★ 通知列表局部移除，位置不变
+                this.$globalBus.emit("onDeleteTransaction", deletedId);
                 this.$router.back();
             } catch (err) {
-                if (err === "cancel") {
-                    return;
-                }
+                if (err === "cancel") return;
                 console.error("删除失败：", err);
             }
         },
@@ -184,14 +178,17 @@ export default {
             }
         },
 
-        async onRefresh() {
+        /** 编辑成功：刷新详情页 + 通知列表局部更新 */
+        async onEditSuccess() {
             await this.getBillDetail();
+            this.$globalBus.emit("onUpdateTransaction", this.billId);
         },
     },
 };
 </script>
 
 <style lang="less" scoped>
+/* 样式与之前完全一致，省略（保持原样即可） */
 .details-container {
     height: 100vh;
     display: flex;
@@ -209,7 +206,7 @@ export default {
     font-size: 16px;
     margin-top: 50px;
     margin-bottom: 12px;
-    min-height: 22px; /* 固定高度，占位不塌陷 */
+    min-height: 22px;
 }
 .price {
     text-align: center;
@@ -217,7 +214,7 @@ export default {
     font-weight: bold;
     margin-top: 20px;
     margin-bottom: 20px;
-    min-height: 32px; /* 固定高度 */
+    min-height: 32px;
 }
 .label {
     font-size: 14px;
@@ -226,51 +223,42 @@ export default {
     margin-bottom: 8px;
     min-height: 20px;
 }
-
-/* 明细布局 */
 .detail {
     font-size: 14px;
     color: #666;
-
     .detail-item {
         display: flex;
         justify-content: space-between;
         align-items: center;
         margin-top: 8px;
         color: #333;
-        min-height: 20px; /* 每条明细固定高度，占位行同样生效 */
+        min-height: 20px;
     }
-
     .d-name {
         font-weight: 500;
         flex-shrink: 0;
         margin-right: 12px;
-        min-width: 40px; /* 占位时宽度不塌 */
+        min-width: 40px;
     }
-
     .d-align-box {
         display: flex;
         align-items: center;
         gap: 6px;
         flex-shrink: 0;
     }
-
     .part {
         display: inline-block;
         text-align: right;
     }
-
     .sign {
         width: 12px;
         text-align: center;
     }
-
     .total {
         width: 50px;
         font-weight: 500;
     }
 }
-
 .divider {
     height: 1px;
     background-color: #f0f0f0;

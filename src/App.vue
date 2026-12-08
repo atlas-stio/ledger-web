@@ -6,7 +6,7 @@ import zhCn from "element-plus/es/locale/lang/zh-cn";
 <template>
     <el-config-provider :locale="zhCn">
         <router-view v-slot="{ Component }">
-            <keep-alive :include="['MobileLayout', 'Layout']">
+            <keep-alive :include="['MobileLayout']">
                 <component :is="Component" />
             </keep-alive>
         </router-view>
