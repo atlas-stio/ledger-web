@@ -180,10 +180,7 @@ function normalizeCategories(list) {
 
 export default {
     name: "CategoryIndex",
-    components: { draggable },
-    setup() {
-        return { Grid, Delete, Edit, Rank };
-    },
+    components: { draggable, Grid, Delete, Edit, Rank },
     data() {
         return {
             loading: false,
