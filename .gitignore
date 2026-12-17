@@ -26,6 +26,10 @@ rpms
 *.sw?
 stats.html
 
+# Build artifacts
+output
+output/*
+
 # Auto-generated type declaration files
 auto-imports.d.ts
 components.d.ts
