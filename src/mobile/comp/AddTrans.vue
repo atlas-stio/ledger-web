@@ -4,6 +4,7 @@
         v-model:show="show"
         mode="add"
         :loading="loading"
+        :submitting="submitting"
         :category-list="categoryList"
         :initial-data="formData"
         :texts="texts"
@@ -25,6 +26,8 @@ export default {
         return {
             show: false,
             loading: false,
+            submitting: false, // 提交中，用于按钮 loading
+            submitFlag: 1, // 1=可提交, 0=提交中
             categoryList: [],
             formData: null,
             texts: {
@@ -45,6 +48,8 @@ export default {
                 tags: [],
             };
             this.categoryList = [];
+            this.submitFlag = 1;
+            this.submitting = false;
             this.show = true;
             await this.fetchCategory(2);
         },
@@ -61,6 +66,10 @@ export default {
             this.fetchCategory(direction);
         },
         async onSubmit(payload) {
+            if (this.submitFlag === 0) return;
+            this.submitFlag = 0;
+            this.submitting = true;
+
             let amount = Number(payload.amount);
             if (payload.direction === 2) amount = -Math.abs(amount);
 
@@ -78,7 +87,10 @@ export default {
                 this.$emit("success");
                 this.show = false;
             } catch (e) {
+                this.submitFlag = 1;
                 msg.error(e.data?.metadata?.message || "提交失败");
+            } finally {
+                this.submitting = false;
             }
         },
     },

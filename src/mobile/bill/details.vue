@@ -25,8 +25,11 @@
             <div class="divider" />
 
             <div class="btn-group">
-                <button class="btn delete-btn" @click="handleDelete">删除</button>
-                <button class="btn edit-btn" :disabled="editing" @click="openEdit">
+                <button class="btn delete-btn" :disabled="deleting || editing" @click="handleDelete">
+                    <van-loading v-if="deleting" size="16" color="#666" />
+                    <span v-else>删除</span>
+                </button>
+                <button class="btn edit-btn" :disabled="editing || deleting" @click="openEdit">
                     <van-loading v-if="editing" size="16" color="#fff" />
                     <span v-else>编辑</span>
                 </button>
@@ -69,6 +72,8 @@ export default {
             },
             categoryName: "",
             editing: false,
+            deleting: false, // 删除中，用于按钮 loading
+            deleteFlag: 1, // 1=可删除, 0=删除中，防重复点击
         };
     },
     computed: {
@@ -147,6 +152,10 @@ export default {
         },
 
         async handleDelete() {
+            if (this.deleteFlag === 0) return;
+            this.deleteFlag = 0;
+            this.deleting = true;
+
             try {
                 await showConfirmDialog({
                     title: "确认删除",
@@ -157,17 +166,21 @@ export default {
                 });
                 const deletedId = this.billId;
                 await DelTransactions(this.billId);
-                // ★ 通知列表局部移除，位置不变
+
+                // 通知列表局部移除，位置不变
                 this.$globalBus.emit("onDeleteTransaction", deletedId);
                 this.$router.back();
             } catch (err) {
+                this.deleteFlag = 1;
                 if (err === "cancel") return;
                 console.error("删除失败：", err);
+            } finally {
+                this.deleting = false;
             }
         },
 
         async openEdit() {
-            if (!this.billId || this.editing) return;
+            if (!this.billId || this.editing || this.deleting) return;
             this.editing = true;
             try {
                 await this.$refs.editTrans.onOpenDialog(this.billId);
@@ -178,7 +191,7 @@ export default {
             }
         },
 
-        /** 编辑成功：刷新详情页 + 通知列表局部更新 */
+        // 编辑成功：刷新详情页 + 通知列表局部更新
         async onEditSuccess() {
             await this.getBillDetail();
             this.$globalBus.emit("onUpdateTransaction", this.billId);
@@ -188,7 +201,6 @@ export default {
 </script>
 
 <style lang="less" scoped>
-/* 样式与之前完全一致，省略（保持原样即可） */
 .details-container {
     height: 100vh;
     display: flex;
@@ -288,7 +300,8 @@ export default {
     background-color: #409eff;
     color: #fff;
 }
-.edit-btn:disabled {
+.edit-btn:disabled,
+.delete-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
 }

@@ -4,6 +4,7 @@
         v-model:show="show"
         mode="edit"
         :loading="loading"
+        :submitting="submitting"
         :category-list="categoryList"
         :initial-data="formData"
         :texts="texts"
@@ -24,6 +25,8 @@ export default {
         return {
             show: false,
             loading: false,
+            submitting: false, // 提交中，用于按钮 loading
+            submitFlag: 1, // 1=可提交, 0=提交中
             categoryList: [],
             formData: null,
             editId: null,
@@ -40,6 +43,9 @@ export default {
             this.formData = null;
             this.categoryList = [];
             this.loading = true;
+            // 重置提交状态，防止上次成功后遗留 submitFlag=0 导致点击无反应
+            this.submitFlag = 1;
+            this.submitting = false;
             try {
                 const res = await GetBillDetails(id);
                 const data = res.payload || {};
@@ -77,6 +83,10 @@ export default {
             this.fetchCategory(direction);
         },
         async onSubmit(payload) {
+            if (this.submitFlag === 0) return;
+            this.submitFlag = 0;
+            this.submitting = true;
+
             let amount = Number(payload.amount);
             if (payload.direction === 2) amount = -Math.abs(amount);
 
@@ -93,7 +103,10 @@ export default {
                 this.show = false;
                 this.$emit("success");
             } catch (e) {
+                this.submitFlag = 1;
                 msg.error(e.data?.metadata?.message || "提交失败");
+            } finally {
+                this.submitting = false;
             }
         },
     },

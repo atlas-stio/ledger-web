@@ -68,8 +68,8 @@
 
             <!-- 操作按钮 -->
             <div class="action-row">
-                <van-button type="default" block @click="onCancel">{{ T.cancel }}</van-button>
-                <van-button type="primary" block @click="onSubmit">{{ T.submit }}</van-button>
+                <van-button type="default" block :disabled="submitting" @click="onCancel">{{ T.cancel }}</van-button>
+                <van-button type="primary" block :loading="submitting" :loading-text="T.submitting" @click="onSubmit">{{ T.submit }}</van-button>
             </div>
         </div>
 
@@ -163,6 +163,7 @@ const DEFAULT_TEXTS = {
     // 底部按钮
     cancel: "取消",
     submit: "保存",
+    submitting: "提交中...",
     // 时间选择器
     timePickerTitle: "选择时间",
     // 明细弹窗
@@ -199,6 +200,7 @@ export default {
         show: { type: Boolean, default: false },
         mode: { type: String, default: "add" }, // 'add' | 'edit'
         loading: { type: Boolean, default: false },
+        submitting: { type: Boolean, default: false },
         categoryList: { type: Array, default: () => [] },
         initialData: { type: Object, default: null },
         // 容器可覆盖任意文案项，未覆盖的走 DEFAULT_TEXTS
@@ -430,6 +432,7 @@ export default {
             };
         },
         onSubmit() {
+            if (this.submitting) return;
             const err = this.validate();
             if (err) return msg.error(err);
             this.$emit("submit", this.buildPayload());
