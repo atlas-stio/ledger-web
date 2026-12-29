@@ -25,7 +25,7 @@ export default defineConfig([
                     },
                 },
             ],
-            indent: ["error", 4],
+            indent: ["error", 4, { SwitchCase: 1 }],
             "no-trailing-spaces": ["error"],
             "space-before-blocks": ["error", "always"],
             "space-before-function-paren": [
