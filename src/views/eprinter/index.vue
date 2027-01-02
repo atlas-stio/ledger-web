@@ -1,154 +1,164 @@
 <template>
     <div class="archive-page">
-        <!-- 左侧 A4 预览 -->
-        <div class="preview-area">
-            <div class="a4-sheet" v-loading="loading">
-                <!-- 页眉 -->
-                <div class="sheet-header">
-                    <div class="sheet-title">账目归档</div>
-                    <div class="sheet-sub">
-                        <span>统计月份：{{ monthText }}</span>
-                        <span>制表日期：{{ madeDate }}</span>
+        <div class="content-wrapper">
+            <!-- 左侧 A4 预览 -->
+            <div class="preview-area">
+                <div class="a4-sheet" v-loading="loading">
+                    <!-- 页眉 -->
+                    <div class="sheet-header">
+                        <div class="sheet-title">账目归档</div>
+                        <div class="sheet-sub">
+                            <span>统计月份：{{ monthText }}</span>
+                            <span>制表日期：{{ madeDate }}</span>
+                        </div>
+                    </div>
+                    <!-- 分类收支 -->
+                    <div id="summary">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 26%">汇总</th>
+                                    <th style="width: 37%">收入汇总</th>
+                                    <th style="width: 37%">支出汇总</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td style="vertical-align: top">
+                                        <div class="summary-list">
+                                            <div class="summary-item">
+                                                <span>总收入</span>
+                                                <span class="fw-7 income">{{ formatAmount(summary.income) }}</span>
+                                            </div>
+                                            <div class="summary-item">
+                                                <span>总支出</span>
+                                                <span class="fw-7 expense">{{ formatAmount(summary.expense) }}</span>
+                                            </div>
+                                            <div class="summary-item">
+                                                <span>结余</span>
+                                                <span class="fw-7" :class="summary.balance >= 0 ? 'income' : 'expense'">{{
+                                                    formatAmount(summary.balance)
+                                                }}</span>
+                                            </div>
+                                            <div class="summary-item">
+                                                <span>笔数</span>
+                                                <span class="fw-7">{{ summary.count }}</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td style="vertical-align: top">
+                                        <div class="cat-list">
+                                            <div v-if="incomeCategoryRows.length === 0" class="empty">本月暂无收入</div>
+                                            <div v-for="row in incomeCategoryRows" :key="'i-' + row.categoryId" class="cat-item">
+                                                <span class="cat-name">{{ row.categoryName }}</span>
+                                                <span class="income">{{ formatAmount(row.amount) }}</span>
+                                            </div>
+                                            <div v-if="incomeCategoryRows.length > 0" class="cat-total">
+                                                <span>收入合计</span>
+                                                <span class="fw-7 income">{{ formatAmount(summary.income) }}</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td style="vertical-align: top">
+                                        <div class="cat-list">
+                                            <div v-if="expenseCategoryRows.length === 0" class="empty">本月暂无支出</div>
+                                            <div v-for="row in expenseCategoryRows" :key="'e-' + row.categoryId" class="cat-item">
+                                                <span class="cat-name">{{ row.categoryName }}</span>
+                                                <span class="expense">{{ formatAmount(row.amount) }}</span>
+                                            </div>
+                                            <div v-if="expenseCategoryRows.length > 0" class="cat-total">
+                                                <span>支出合计</span>
+                                                <span class="fw-7 expense">{{ formatAmount(summary.expense) }}</span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- 备注 -->
+                    <div v-if="showRemark" class="remark-row">
+                        <span class="remark-label">备注：</span>
+                        <span class="remark-text">{{ remark }}</span>
+                    </div>
+
+                    <!-- 明细 -->
+                    <div v-if="showDetail" class="detail">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="min-width: 65px">日期</th>
+                                    <th style="min-width: 90px">分类</th>
+                                    <th>备注</th>
+                                    <th style="min-width: 30px">收支</th>
+                                    <th>金额</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="(row, idx) in detailRows" :key="row.id || idx">
+                                    <td v-if="row.dateRowspan > 0" :rowspan="row.dateRowspan">{{ row.dateText }}</td>
+                                    <td>{{ row.categoryText }}</td>
+                                    <td class="remark-cell">{{ row.remark || "" }}</td>
+                                    <td>{{ row.direction === "收" ? "+" : "−" }}</td>
+                                    <td class="num">{{ formatSignedAmount(row.signedAmount) }}</td>
+                                </tr>
+                                <tr v-if="detailRows.length === 0">
+                                    <td colspan="5" class="empty">本月暂无明细</td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
-                <!-- 分类收支 -->
-                <div id="summary">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th style="width: 26%">汇总</th>
-                                <th style="width: 37%">收入汇总</th>
-                                <th style="width: 37%">支出汇总</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td style="vertical-align: top">
-                                    <div class="summary-list">
-                                        <div class="summary-item">
-                                            <span>总收入</span>
-                                            <span class="fw-7 income">{{ formatAmount(summary.income) }}</span>
-                                        </div>
-                                        <div class="summary-item">
-                                            <span>总支出</span>
-                                            <span class="fw-7 expense">{{ formatAmount(summary.expense) }}</span>
-                                        </div>
-                                        <div class="summary-item">
-                                            <span>结余</span>
-                                            <span class="fw-7" :class="summary.balance >= 0 ? 'income' : 'expense'">{{ formatAmount(summary.balance) }}</span>
-                                        </div>
-                                        <div class="summary-item">
-                                            <span>笔数</span>
-                                            <span class="fw-7">{{ summary.count }}</span>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td style="vertical-align: top">
-                                    <div class="cat-list">
-                                        <div v-if="incomeCategoryRows.length === 0" class="empty">本月暂无收入</div>
-                                        <div v-for="row in incomeCategoryRows" :key="'i-' + row.categoryId" class="cat-item">
-                                            <span class="cat-name">{{ row.categoryName }}</span>
-                                            <span class="income">{{ formatAmount(row.amount) }}</span>
-                                        </div>
-                                        <div v-if="incomeCategoryRows.length > 0" class="cat-total">
-                                            <span>收入合计</span>
-                                            <span class="fw-7 income">{{ formatAmount(summary.income) }}</span>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td style="vertical-align: top">
-                                    <div class="cat-list">
-                                        <div v-if="expenseCategoryRows.length === 0" class="empty">本月暂无支出</div>
-                                        <div v-for="row in expenseCategoryRows" :key="'e-' + row.categoryId" class="cat-item">
-                                            <span class="cat-name">{{ row.categoryName }}</span>
-                                            <span class="expense">{{ formatAmount(row.amount) }}</span>
-                                        </div>
-                                        <div v-if="expenseCategoryRows.length > 0" class="cat-total">
-                                            <span>支出合计</span>
-                                            <span class="fw-7 expense">{{ formatAmount(summary.expense) }}</span>
-                                        </div>
-                                    </div>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+            </div>
+
+            <!-- 右侧操作区 -->
+            <div class="side-panel">
+                <div class="panel-title">
+                    归档打印
+                    <div class="mode-switch">
+                        <el-button size="small" :type="mode === 'month' ? 'primary' : 'default'" @click="switchMode('month')"> 月度 </el-button>
+                        <el-button size="small" :type="mode === 'year' ? 'primary' : 'default'" @click="switchMode('year')"> 年度 </el-button>
+                    </div>
                 </div>
 
-                <!-- 备注 -->
-                <div v-if="showRemark" class="remark-row">
-                    <span class="remark-label">备注：</span>
-                    <span class="remark-text">{{ remark }}</span>
+                <div class="panel-block">
+                    <div class="block-label">统计月份</div>
+                    <el-date-picker
+                        v-model="month"
+                        type="month"
+                        format="YYYY年MM月"
+                        value-format="YYYY-MM"
+                        :clearable="false"
+                        :editable="false"
+                        style="width: 100%"
+                        @change="onMonthChange" />
+                    <div class="month-nav">
+                        <el-button size="small" @click="changeMonth(-1)">上个月</el-button>
+                        <el-button size="small" @click="goCurrentMonth">本月</el-button>
+                        <el-button size="small" @click="changeMonth(1)">下个月</el-button>
+                    </div>
                 </div>
 
-                <!-- 明细 -->
-                <div v-if="showDetail" class="detail">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th style="min-width: 65px">日期</th>
-                                <th style="min-width: 90px">分类</th>
-                                <th>备注</th>
-                                <th style="min-width: 30px">收支</th>
-                                <th>金额</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="(row, idx) in detailRows" :key="row.id || idx">
-                                <td v-if="row.dateRowspan > 0" :rowspan="row.dateRowspan">{{ row.dateText }}</td>
-                                <td>{{ row.categoryText }}</td>
-                                <td class="remark-cell">{{ row.remark || "" }}</td>
-                                <td>{{ row.direction === "收" ? "+" : "−" }}</td>
-                                <td class="num">{{ formatSignedAmount(row.signedAmount) }}</td>
-                            </tr>
-                            <tr v-if="detailRows.length === 0">
-                                <td colspan="5" class="empty">本月暂无明细</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <div class="panel-block">
+                    <div class="block-label">备注</div>
+                    <el-input v-model="remark" type="textarea" :rows="3" placeholder="备注" />
                 </div>
-            </div>
-        </div>
 
-        <!-- 右侧操作区 -->
-        <div class="side-panel">
-            <div class="panel-title">归档打印</div>
-
-            <div class="panel-block">
-                <div class="block-label">统计月份</div>
-                <el-date-picker
-                    v-model="month"
-                    type="month"
-                    format="YYYY年MM月"
-                    value-format="YYYY-MM"
-                    :clearable="false"
-                    :editable="false"
-                    style="width: 100%"
-                    @change="onMonthChange" />
-                <div class="month-nav">
-                    <el-button size="small" @click="changeMonth(-1)">上个月</el-button>
-                    <el-button size="small" @click="goCurrentMonth">本月</el-button>
-                    <el-button size="small" @click="changeMonth(1)">下个月</el-button>
+                <div class="panel-block">
+                    <div class="block-label">制表日期</div>
+                    <el-date-picker v-model="madeDate" type="date" format="YYYY-MM-DD" value-format="YYYY-MM-DD" :clearable="false" style="width: 100%" />
                 </div>
-            </div>
 
-            <div class="panel-block">
-                <div class="block-label">备注</div>
-                <el-input v-model="remark" type="textarea" :rows="3" placeholder="备注" />
-            </div>
+                <div class="panel-block">
+                    <el-checkbox v-model="showRemark">备注</el-checkbox>
+                    <el-checkbox v-model="showDetail">明细</el-checkbox>
+                </div>
 
-            <div class="panel-block">
-                <div class="block-label">制表日期</div>
-                <el-date-picker v-model="madeDate" type="date" format="YYYY-MM-DD" value-format="YYYY-MM-DD" :clearable="false" style="width: 100%" />
-            </div>
-
-            <div class="panel-block">
-                <el-checkbox v-model="showRemark">备注</el-checkbox>
-                <el-checkbox v-model="showDetail">明细</el-checkbox>
-            </div>
-
-            <div class="btn-row">
-                <el-button type="primary" :icon="Refresh" :loading="loading" @click="loadData">刷新数据</el-button>
-                <el-button type="success" :icon="Printer" :disabled="loading" @click="onPrint">打印</el-button>
+                <div class="btn-row">
+                    <el-button type="primary" :icon="Refresh" :loading="loading" @click="loadData">刷新数据</el-button>
+                    <el-button type="success" :icon="Printer" :disabled="loading" @click="onPrint">打印</el-button>
+                </div>
             </div>
         </div>
     </div>
@@ -190,6 +200,7 @@ export default {
     data() {
         return {
             loading: false,
+            mode: "month", // "month" | "year"
             month: dayjs().format("YYYY-MM"),
             madeDate: dayjs().format("YYYY-MM-DD"),
             remark: "",
@@ -303,6 +314,11 @@ export default {
         this.loadAll();
     },
     methods: {
+        switchMode(val) {
+            if (this.mode === val) return;
+            this.mode = val;
+            this.loadAll();
+        },
         /**
          * Parse a URL date parameter.
          * @param {string} val
@@ -474,31 +490,60 @@ export default {
 @import url(./eprinter.css);
 
 .archive-page {
-    display: flex;
-    gap: 24px;
     padding: 20px;
-    min-height: 100vh;
     box-sizing: border-box;
+}
+
+.archive-page .content-wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 24px;
+}
+
+.archive-page .preview-area {
+    flex: 0 0 auto;
+}
+
+.archive-page .preview-area .a4-sheet {
+    width: 210mm;
+    background: #fff;
+    padding: 12mm;
+    box-sizing: border-box;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
 .archive-page .side-panel {
     width: 260px;
     flex-shrink: 0;
     background: #fff;
-    border-radius: 8px;
+    border-radius: 2px;
     padding: 16px;
     height: fit-content;
     position: sticky;
-    top: 20px;
+    top: 0;
+    align-self: flex-start;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
     box-sizing: border-box;
 }
 
 .archive-page .side-panel .panel-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     font-size: 16px;
     font-weight: 600;
     margin-bottom: 16px;
     color: #303133;
+}
+
+.archive-page .side-panel .panel-title .mode-switch {
+    display: flex;
+    gap: 6px;
+}
+
+.archive-page .side-panel .panel-title .mode-switch .el-button {
+    margin-left: 0;
 }
 
 .archive-page .side-panel .panel-block {
@@ -517,32 +562,14 @@ export default {
     margin-top: 8px;
 }
 
-.archive-page .side-panel .panel-block .month-nav .el-button {
-    flex: 1;
-}
-
-.archive-page .side-panel .btn-row {
-    display: flex;
-    gap: 8px;
-}
-
+.archive-page .side-panel .panel-block .month-nav .el-button,
 .archive-page .side-panel .btn-row .el-button {
     flex: 1;
     margin-left: 0;
 }
 
-.archive-page .preview-area {
-    flex: 1;
+.archive-page .side-panel .btn-row {
     display: flex;
-    justify-content: center;
-    align-items: flex-start;
-}
-
-.archive-page .preview-area .a4-sheet {
-    width: 210mm;
-    background: #fff;
-    padding: 12mm;
-    box-sizing: border-box;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    gap: 8px;
 }
 </style>
