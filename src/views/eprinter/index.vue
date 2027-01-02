@@ -3,113 +3,33 @@
         <div class="content-wrapper">
             <!-- 左侧 A4 预览 -->
             <div class="preview-area">
-                <div class="a4-sheet" v-loading="loading">
-                    <!-- 页眉 -->
-                    <div class="sheet-header">
-                        <div class="sheet-title">账目归档</div>
-                        <div class="sheet-sub">
-                            <span>统计月份：{{ monthText }}</span>
-                            <span>制表日期：{{ madeDate }}</span>
-                        </div>
-                    </div>
-                    <!-- 分类收支 -->
-                    <div id="summary">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th style="width: 26%">汇总</th>
-                                    <th style="width: 37%">收入汇总</th>
-                                    <th style="width: 37%">支出汇总</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr>
-                                    <td style="vertical-align: top">
-                                        <div class="summary-list">
-                                            <div class="summary-item">
-                                                <span>总收入</span>
-                                                <span class="fw-7 income">{{ formatAmount(summary.income) }}</span>
-                                            </div>
-                                            <div class="summary-item">
-                                                <span>总支出</span>
-                                                <span class="fw-7 expense">{{ formatAmount(summary.expense) }}</span>
-                                            </div>
-                                            <div class="summary-item">
-                                                <span>结余</span>
-                                                <span class="fw-7" :class="summary.balance >= 0 ? 'income' : 'expense'">{{
-                                                    formatAmount(summary.balance)
-                                                }}</span>
-                                            </div>
-                                            <div class="summary-item">
-                                                <span>笔数</span>
-                                                <span class="fw-7">{{ summary.count }}</span>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td style="vertical-align: top">
-                                        <div class="cat-list">
-                                            <div v-if="incomeCategoryRows.length === 0" class="empty">本月暂无收入</div>
-                                            <div v-for="row in incomeCategoryRows" :key="'i-' + row.categoryId" class="cat-item">
-                                                <span class="cat-name">{{ row.categoryName }}</span>
-                                                <span class="income">{{ formatAmount(row.amount) }}</span>
-                                            </div>
-                                            <div v-if="incomeCategoryRows.length > 0" class="cat-total">
-                                                <span>收入合计</span>
-                                                <span class="fw-7 income">{{ formatAmount(summary.income) }}</span>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td style="vertical-align: top">
-                                        <div class="cat-list">
-                                            <div v-if="expenseCategoryRows.length === 0" class="empty">本月暂无支出</div>
-                                            <div v-for="row in expenseCategoryRows" :key="'e-' + row.categoryId" class="cat-item">
-                                                <span class="cat-name">{{ row.categoryName }}</span>
-                                                <span class="expense">{{ formatAmount(row.amount) }}</span>
-                                            </div>
-                                            <div v-if="expenseCategoryRows.length > 0" class="cat-total">
-                                                <span>支出合计</span>
-                                                <span class="fw-7 expense">{{ formatAmount(summary.expense) }}</span>
-                                            </div>
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                <SheetMonth
+                    v-if="mode === 'month'"
+                    title="月度账目归档"
+                    :loading="loading"
+                    :month="month"
+                    :made-date="madeDate"
+                    :remark="remark"
+                    :show-remark="showRemark"
+                    :show-detail="showDetail"
+                    :transactions="transactions"
+                    :category-tree="categoryTree"
+                    :income-list="incomeList"
+                    :expense-list="expenseList" />
 
-                    <!-- 备注 -->
-                    <div v-if="showRemark" class="remark-row">
-                        <span class="remark-label">备注：</span>
-                        <span class="remark-text">{{ remark }}</span>
-                    </div>
-
-                    <!-- 明细 -->
-                    <div v-if="showDetail" class="detail">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th style="min-width: 65px">日期</th>
-                                    <th style="min-width: 90px">分类</th>
-                                    <th>备注</th>
-                                    <th style="min-width: 30px">收支</th>
-                                    <th>金额</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-for="(row, idx) in detailRows" :key="row.id || idx">
-                                    <td v-if="row.dateRowspan > 0" :rowspan="row.dateRowspan">{{ row.dateText }}</td>
-                                    <td>{{ row.categoryText }}</td>
-                                    <td class="remark-cell">{{ row.remark || "" }}</td>
-                                    <td>{{ row.direction === "收" ? "+" : "−" }}</td>
-                                    <td class="num">{{ formatSignedAmount(row.signedAmount) }}</td>
-                                </tr>
-                                <tr v-if="detailRows.length === 0">
-                                    <td colspan="5" class="empty">本月暂无明细</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
+                <SheetYear
+                    v-else
+                    :loading="loading"
+                    title="年度报表"
+                    :month="month"
+                    :made-date="madeDate"
+                    :remark="remark"
+                    :show-remark="showRemark"
+                    :show-detail="showDetail"
+                    :transactions="transactions"
+                    :category-tree="categoryTree"
+                    :income-list="incomeList"
+                    :expense-list="expenseList" />
             </div>
 
             <!-- 右侧操作区 -->
@@ -171,29 +91,21 @@ import { GetTransactions, Getcategory, GetChartCategory } from "../../api/basic.
 import { msg } from "../../utils/message.ts";
 import { withDelay, convertToLimitOffset } from "../../utils/common.js";
 import { getCategoryPath } from "../../utils/category.js";
-import { formatAmountValue, SessStor } from "../../utils/utils.js";
+import { SessStor } from "../../utils/utils.js";
 import { SK_LEDGER_ALL_CATEGORY } from "../../utils/constants.js";
 import { setRouteQuery, getRouteQuery } from "../../utils/routeQuery";
 import { ePrinter } from "./printer.js";
 import ePrintCss from "./eprinter.css?raw";
+import SheetMonth from "./SheetMonth.vue";
+import SheetYear from "./SheetYear.vue";
 
 const PAGE_SIZE = 100;
-const QUERY_KEYS = ["month", "made"];
-const QUERY_DEFAULTS = { month: "", made: "" };
-
-// Normalize a category list: coerce amount to number and sort by amount desc.
-// Single source of truth for the {amount} type used by both rendering and summing.
-function normalizeRows(list) {
-    return [...list].map((r) => ({ ...r, amount: Number(r.amount) || 0 })).sort((a, b) => b.amount - a.amount);
-}
-
-// Sum the already-normalized numeric `amount` across rows
-function sumRows(rows) {
-    return rows.reduce((s, r) => s + r.amount, 0);
-}
+const QUERY_KEYS = ["month", "made", "mode"];
+const QUERY_DEFAULTS = { month: "", made: "", mode: "" };
 
 export default {
     name: "ArchivePrint",
+    components: { SheetMonth, SheetYear },
     setup() {
         return { Refresh, Printer };
     },
@@ -214,80 +126,13 @@ export default {
         };
     },
     computed: {
-        // Display text for the selected month, e.g. "2024年06月"
-        monthText() {
-            return this.month ? dayjs(this.month + "-01").format("YYYY年MM月") : "";
-        },
-
         // Query params to keep in sync with the URL
         urlQuery() {
-            return { month: this.month || "", made: this.madeDate || "" };
-        },
-
-        // Income category rows, normalized and sorted by amount desc
-        incomeCategoryRows() {
-            return normalizeRows(this.incomeList);
-        },
-        // Expense category rows, normalized and sorted by amount desc
-        expenseCategoryRows() {
-            return normalizeRows(this.expenseList);
-        },
-
-        // Aggregate summary. Reuses the normalized rows so amounts are not
-        // re-coerced and the raw lists are not iterated a second time.
-        summary() {
-            const incomeRows = this.incomeCategoryRows;
-            const expenseRows = this.expenseCategoryRows;
-            const hasChart = incomeRows.length > 0 || expenseRows.length > 0;
-
-            let income = 0;
-            let expense = 0;
-
-            if (hasChart) {
-                income = sumRows(incomeRows);
-                expense = sumRows(expenseRows);
-            } else {
-                this.transactions.forEach((t) => {
-                    const amount = Number(t.amount) || 0;
-                    if (amount >= 0) income += amount;
-                    else expense += Math.abs(amount);
-                });
-            }
-
             return {
-                income: Number(income.toFixed(2)),
-                expense: Number(expense.toFixed(2)),
-                balance: Number((income - expense).toFixed(2)),
-                count: this.transactions.length,
+                month: this.month || "",
+                made: this.madeDate || "",
+                mode: this.mode || "month",
             };
-        },
-
-        // Detail rows with category path resolved and date rowspan computed
-        detailRows() {
-            const tree = this.categoryTree;
-            const rows = this.transactions.map((t) => {
-                const amount = Number(t.amount) || 0;
-                const path = getCategoryPath(tree, t.category_id) || t.category_title || "未知分类";
-                return {
-                    id: t.id,
-                    dateText: dayjs(t.occ_time).format("YYYY-MM-DD"),
-                    categoryText: path,
-                    remark: t.remark,
-                    direction: amount >= 0 ? "收" : "支",
-                    signedAmount: Number(amount.toFixed(2)),
-                    dateRowspan: 0,
-                };
-            });
-
-            // Set rowspan on the first row of each consecutive date group
-            let i = 0;
-            while (i < rows.length) {
-                let j = i + 1;
-                while (j < rows.length && rows[j].dateText === rows[i].dateText) j++;
-                rows[i].dateRowspan = j - i;
-                i = j;
-            }
-            return rows;
         },
     },
     watch: {
@@ -306,6 +151,10 @@ export default {
         const made = this.parseDatePart(saved.made, "day");
         if (made) this.madeDate = made;
 
+        if (saved.mode === "year" || saved.mode === "month") {
+            this.mode = saved.mode;
+        }
+
         // Mark ready after mount so the first syncToUrl is skipped
         this.$nextTick(() => {
             this.isReady = true;
@@ -317,8 +166,10 @@ export default {
         switchMode(val) {
             if (this.mode === val) return;
             this.mode = val;
-            this.loadAll();
+            // 目前年度复用月度数据，所以不需要重新请求；等年度接口好了再在这里按 mode 加载
+            // this.loadAll();
         },
+
         /**
          * Parse a URL date parameter.
          * @param {string} val
@@ -344,15 +195,6 @@ export default {
         syncToUrl() {
             if (!this.isReady) return;
             setRouteQuery(this.$router, this.$route, this.urlQuery);
-        },
-
-        formatAmount(val) {
-            return formatAmountValue(val);
-        },
-
-        formatSignedAmount(val) {
-            const num = Number(val) || 0;
-            return `${num >= 0 ? "+" : "-"}${formatAmountValue(Math.abs(num))}`;
         },
 
         onMonthChange() {
@@ -503,14 +345,6 @@ export default {
 
 .archive-page .preview-area {
     flex: 0 0 auto;
-}
-
-.archive-page .preview-area .a4-sheet {
-    width: 210mm;
-    background: #fff;
-    padding: 12mm;
-    box-sizing: border-box;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
 .archive-page .side-panel {
