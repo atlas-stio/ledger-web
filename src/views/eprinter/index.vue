@@ -21,7 +21,7 @@
                     v-else
                     :loading="loading"
                     title="年度报表"
-                    :month="month"
+                    :month="year + '-01'"
                     :made-date="madeDate"
                     :remark="remark"
                     :show-remark="showRemark"
@@ -42,7 +42,8 @@
                     </div>
                 </div>
 
-                <div class="panel-block">
+                <!-- 月度：统计月份 -->
+                <div v-if="mode === 'month'" class="panel-block">
                     <div class="block-label">统计月份</div>
                     <el-date-picker
                         v-model="month"
@@ -60,17 +61,39 @@
                     </div>
                 </div>
 
-                <div class="panel-block">
+                <!-- 年度：统计年份 -->
+                <div v-else class="panel-block">
+                    <div class="block-label">统计年份</div>
+                    <el-date-picker
+                        v-model="year"
+                        type="year"
+                        format="YYYY年"
+                        value-format="YYYY"
+                        :clearable="false"
+                        :editable="false"
+                        style="width: 100%"
+                        @change="onYearChange" />
+                    <div class="month-nav">
+                        <el-button size="small" @click="changeYear(-1)">上一年</el-button>
+                        <el-button size="small" @click="goCurrentYear">本年</el-button>
+                        <el-button size="small" @click="changeYear(1)">下一年</el-button>
+                    </div>
+                </div>
+
+                <!-- 月度：备注 -->
+                <div v-if="mode === 'month'" class="panel-block">
                     <div class="block-label">备注</div>
                     <el-input v-model="remark" type="textarea" :rows="3" placeholder="备注" />
                 </div>
 
+                <!-- 制表日期 -->
                 <div class="panel-block">
                     <div class="block-label">制表日期</div>
                     <el-date-picker v-model="madeDate" type="date" format="YYYY-MM-DD" value-format="YYYY-MM-DD" :clearable="false" style="width: 100%" />
                 </div>
 
-                <div class="panel-block">
+                <!-- 月度：备注 / 明细 -->
+                <div v-if="mode === 'month'" class="panel-block">
                     <el-checkbox v-model="showRemark">备注</el-checkbox>
                     <el-checkbox v-model="showDetail">明细</el-checkbox>
                 </div>
@@ -100,8 +123,8 @@ import SheetMonth from "./SheetMonth.vue";
 import SheetYear from "./SheetYear.vue";
 
 const PAGE_SIZE = 100;
-const QUERY_KEYS = ["month", "made", "mode"];
-const QUERY_DEFAULTS = { month: "", made: "", mode: "" };
+const QUERY_KEYS = ["month", "made", "mode", "year"];
+const QUERY_DEFAULTS = { month: "", made: "", mode: "", year: "" };
 
 export default {
     name: "ArchivePrint",
@@ -114,6 +137,7 @@ export default {
             loading: false,
             mode: "month", // "month" | "year"
             month: dayjs().format("YYYY-MM"),
+            year: dayjs().format("YYYY"),
             madeDate: dayjs().format("YYYY-MM-DD"),
             remark: "",
             showRemark: true,
@@ -132,6 +156,7 @@ export default {
                 month: this.month || "",
                 made: this.madeDate || "",
                 mode: this.mode || "month",
+                year: this.year || "",
             };
         },
     },
@@ -155,6 +180,9 @@ export default {
             this.mode = saved.mode;
         }
 
+        const year = this.parseDatePart(saved.year, "year");
+        if (year) this.year = year;
+
         // Mark ready after mount so the first syncToUrl is skipped
         this.$nextTick(() => {
             this.isReady = true;
@@ -173,22 +201,23 @@ export default {
         /**
          * Parse a URL date parameter.
          * @param {string} val
-         * @param {"month"|"day"} precision
-         * @returns {string|null} normalized "YYYY-MM" or "YYYY-MM-DD", or null if invalid
+         * @param {"year"|"month"|"day"} precision
+         * @returns {string|null} normalized "YYYY" / "YYYY-MM" / "YYYY-MM-DD", or null if invalid
          */
         parseDatePart(val, precision) {
             if (!val) return null;
-            const re = precision === "month" ? /^([0-9]{4})-([0-9]{1,2})$/ : /^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})$/;
+            const re = precision === "year" ? /^([0-9]{4})$/ : precision === "month" ? /^([0-9]{4})-([0-9]{1,2})$/ : /^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})$/;
             const m = re.exec(String(val).trim());
             if (!m) return null;
 
             const year = Number(m[1]);
-            const month = Number(m[2]);
+            const month = precision === "year" ? 1 : Number(m[2]);
             const day = precision === "day" ? Number(m[3]) : 1;
             if (year < 1900 || year > 3000 || month < 1 || month > 12) return null;
             if (day < 1 || day > 31) return null;
 
             const pad = (n) => String(n).padStart(2, "0");
+            if (precision === "year") return `${year}`;
             return precision === "month" ? `${year}-${pad(month)}` : `${year}-${pad(month)}-${pad(day)}`;
         },
 
@@ -209,6 +238,21 @@ export default {
 
         goCurrentMonth() {
             this.month = dayjs().format("YYYY-MM");
+            this.loadAll();
+        },
+
+        onYearChange() {
+            this.loadAll();
+        },
+
+        changeYear(offset) {
+            const base = this.year ? dayjs(this.year + "-01-01") : dayjs();
+            this.year = base.add(offset, "year").format("YYYY");
+            this.loadAll();
+        },
+
+        goCurrentYear() {
+            this.year = dayjs().format("YYYY");
             this.loadAll();
         },
 

@@ -1,5 +1,5 @@
 <template>
-    <div class="a4-sheet" v-loading="loading">
+    <div class="a4-sheet" v-loading="loading || innerLoading">
         <!-- 页眉 -->
         <div class="sheet-header">
             <div class="sheet-title">{{ title }}</div>
@@ -37,7 +37,7 @@
                                 </div>
                                 <div class="summary-item">
                                     <span>结余率</span>
-                                    <span class="fw-7" :class="summary.balance >= 0 ? 'income' : 'expense'">{{ formatAmount(summary.balanceRate) }}</span>
+                                    <span class="fw-7" :class="summary.balance >= 0 ? 'income' : 'expense'">{{ summary.balanceRate }}</span>
                                 </div>
                                 <div class="summary-item">
                                     <span>月均收入</span>
@@ -106,9 +106,11 @@
 
         <!-- 月度收支趋势 -->
         <div class="detail">
-            <div style="text-align: center; font-weight: bold; font-size: 13px; margin-bottom: 5px">月度收支趋势</div>
             <table>
                 <thead>
+                    <tr>
+                        <th colspan="8" class="table-title">月度收支趋势</th>
+                    </tr>
                     <tr>
                         <th style="min-width: 65px">月份</th>
                         <th style="min-width: 65px">收入</th>
@@ -141,27 +143,27 @@
         <div class="stat-grid">
             <div class="stat-card">
                 <div class="stat-title">年储蓄率</div>
-                <div class="stat-value">35.2%</div>
+                <div class="stat-value">{{ cardSaveRate }}</div>
             </div>
             <div class="stat-card">
                 <div class="stat-title">支出最高月</div>
-                <div class="stat-value">2026年09月</div>
+                <div class="stat-value">{{ cardMaxMonth }}</div>
             </div>
             <div class="stat-card">
                 <div class="stat-title">支出最低月</div>
-                <div class="stat-value">2026年02月</div>
+                <div class="stat-value">{{ cardMinMonth }}</div>
             </div>
             <div class="stat-card">
                 <div class="stat-title">最大单笔支出</div>
-                <div class="stat-value">8,600.00</div>
+                <div class="stat-value">{{ cardMaxSingle }}</div>
             </div>
             <div class="stat-card">
                 <div class="stat-title">日均支出</div>
-                <div class="stat-value">172.14</div>
+                <div class="stat-value">{{ cardAvgDaily }}</div>
             </div>
             <div class="stat-card">
                 <div class="stat-title">Top5分类集中度</div>
-                <div class="stat-value">78.6%</div>
+                <div class="stat-value">{{ cardTop5 }}</div>
             </div>
         </div>
 
@@ -182,7 +184,6 @@
                                     </pattern>
                                 </defs>
 
-                                <!-- 网格线 -->
                                 <g>
                                     <line
                                         v-for="tick in chartTicks"
@@ -205,7 +206,6 @@
                                     </text>
                                 </g>
 
-                                <!-- 每月两根柱：收入（白底黑边） / 支出（斜线黑边） -->
                                 <g v-for="(m, i) in chartMonths" :key="'m-' + i">
                                     <rect :x="m.incomeX" :y="m.incomeY" :width="barW" :height="m.incomeH" fill="#fff" stroke="#000" stroke-width="1.2" />
                                     <rect
@@ -217,7 +217,6 @@
                                         stroke="#000"
                                         stroke-width="1.2" />
 
-                                    <!-- 异常值顶部标注 -->
                                     <text
                                         v-if="m.incomeOutlier"
                                         :x="m.incomeX + barW / 2"
@@ -240,7 +239,6 @@
                                     </text>
                                 </g>
 
-                                <!-- 横轴 -->
                                 <line
                                     :x1="chartPad.left"
                                     :x2="chartW - chartPad.right"
@@ -249,7 +247,6 @@
                                     stroke="#000"
                                     stroke-width="1" />
 
-                                <!-- 月份标签 -->
                                 <text
                                     v-for="(m, i) in chartMonths"
                                     :key="'x-' + i"
@@ -262,7 +259,6 @@
                                 </text>
                             </svg>
 
-                            <!-- 图例：完全靠边框/纹理/线型区分，不依赖颜色 -->
                             <div class="chart-legend">
                                 <span><i class="lg income"></i>收入（白柱）</span>
                                 <span><i class="lg expense"></i>支出（斜线柱）</span>
@@ -272,6 +268,7 @@
                 </tbody>
             </table>
         </div>
+
         <div style="text-align: center; font-weight: bold; font-size: 13px; margin-bottom: 5px">年度分类深度分析</div>
 
         <div class="detail">
@@ -282,18 +279,7 @@
                     </tr>
                     <tr>
                         <th style="min-width: 25px">分类</th>
-                        <th style="min-width: 25px">1月</th>
-                        <th style="min-width: 25px">2月</th>
-                        <th style="min-width: 25px">3月</th>
-                        <th style="min-width: 25px">4月</th>
-                        <th style="min-width: 25px">5月</th>
-                        <th style="min-width: 25px">6月</th>
-                        <th style="min-width: 25px">7月</th>
-                        <th style="min-width: 25px">8月</th>
-                        <th style="min-width: 25px">9月</th>
-                        <th style="min-width: 25px">10月</th>
-                        <th style="min-width: 25px">11月</th>
-                        <th style="min-width: 25px">12月</th>
+                        <th v-for="m in 12" :key="'h-' + m" style="min-width: 25px">{{ m }}月</th>
                         <th style="min-width: 25px">合计</th>
                         <th style="min-width: 25px">占比</th>
                     </tr>
@@ -376,7 +362,7 @@
                 </tbody>
             </table>
         </div>
-        <!-- 备注 -->
+
         <div v-if="showRemark" class="remark-row">
             <span class="remark-label">备注：</span>
             <span class="remark-text">{{ remark }}</span>
@@ -386,6 +372,8 @@
 
 <script>
 import dayjs from "dayjs";
+import { GetStatistic, GetChartCategory, GetChartMonth, GetChartExpenseRank, GetTransactions } from "../../api/basic.js";
+import { withDelay, convertToLimitOffset } from "../../utils/common.js";
 import { getCategoryPath } from "../../utils/category.js";
 import { formatAmountValue } from "../../utils/utils.js";
 import "./eprinter.css";
@@ -398,7 +386,6 @@ function sumRows(rows) {
     return rows.reduce((s, r) => s + r.amount, 0);
 }
 
-// 模拟数据（等年度接口就绪后替换）
 const MOCK_INCOME = [
     { categoryId: "i1", categoryName: "工资", amount: 120000 },
     { categoryId: "i2", categoryName: "奖金", amount: 20000 },
@@ -436,9 +423,9 @@ const MOCK_MONTHLY_TREND = [
 ];
 
 const MOCK_CROSS = [
-    { categoryId: "c1", categoryName: "消费", months: [3000, 2800, 3500, 3200, 3600, 2900, 3800, 3400, 4100, 3500, 3600, 3828], ratio: "10.5%" },
-    { categoryId: "c2", categoryName: "餐饮", months: [1200, 1100, 1300, 1250, 1400, 1150, 1500, 1350, 1600, 1400, 1450, 1500], ratio: "14.9%" },
-    { categoryId: "c3", categoryName: "交通", months: [800, 700, 900, 850, 950, 800, 1000, 900, 1100, 950, 980, 1020], ratio: "8.7%" },
+    { categoryId: "c1", categoryName: "消费", months: [3000, 2800, 3500, 3200, 3600, 2900, 3800, 3400, 4100, 3500, 3600, 3828], total: 41832, ratio: "10.5%" },
+    { categoryId: "c2", categoryName: "餐饮", months: [1200, 1100, 1300, 1250, 1400, 1150, 1500, 1350, 1600, 1400, 1450, 1500], total: 16250, ratio: "14.9%" },
+    { categoryId: "c3", categoryName: "交通", months: [800, 700, 900, 850, 950, 800, 1000, 900, 1100, 950, 980, 1020], total: 10950, ratio: "8.7%" },
 ];
 
 const MOCK_TOP = [
@@ -453,6 +440,8 @@ const MOCK_YOY = [
     { categoryName: "交通", lastYear: 9000, thisYear: 9360, diff: 360, rate: "+4.0%", remark: "" },
 ];
 
+const PAGE_SIZE = 100;
+
 export default {
     name: "SheetYear",
     props: {
@@ -465,34 +454,55 @@ export default {
         showDetail: { type: Boolean, default: true },
         transactions: { type: Array, default: () => [] },
         categoryTree: { type: Array, default: () => [] },
-        incomeList: { type: Array, default: () => MOCK_INCOME },
-        expenseList: { type: Array, default: () => MOCK_EXPENSE },
+        incomeList: { type: Array, default: () => [] },
+        expenseList: { type: Array, default: () => [] },
+    },
+    data() {
+        return {
+            innerLoading: false,
+            apiSummary: null,
+            apiIncomeList: [],
+            apiExpenseList: [],
+            apiMonthlyTrend: [],
+            apiExpenseRank: [],
+            apiTransactions: [],
+        };
     },
     computed: {
+        year() {
+            return this.month ? this.month.slice(0, 4) : dayjs().format("YYYY");
+        },
         monthText() {
-            return this.month ? dayjs(this.month + "-01").format("YYYY年MM月") : "";
+            return this.year ? `${this.year}年` : "";
         },
         incomeCategoryRows() {
-            return normalizeRows(this.incomeList.length ? this.incomeList : MOCK_INCOME);
+            const list = this.apiIncomeList.length ? this.apiIncomeList : this.incomeList.length ? this.incomeList : MOCK_INCOME;
+            return normalizeRows(list);
         },
         expenseCategoryRows() {
-            return normalizeRows(this.expenseList.length ? this.expenseList : MOCK_EXPENSE);
+            const list = this.apiExpenseList.length ? this.apiExpenseList : this.expenseList.length ? this.expenseList : MOCK_EXPENSE;
+            return normalizeRows(list);
+        },
+        allTransactions() {
+            return this.apiTransactions.length ? this.apiTransactions : this.transactions;
         },
         summary() {
             const incomeRows = this.incomeCategoryRows;
             const expenseRows = this.expenseCategoryRows;
-            const income = sumRows(incomeRows);
-            const expense = sumRows(expenseRows);
+            const api = this.apiSummary || {};
+            const income = Number(api.income) || sumRows(incomeRows);
+            const expense = Number(api.expense) || sumRows(expenseRows);
             const balance = income - expense;
             const months = 12;
-            const count = this.monthlyTrendRows.reduce((s, r) => s + r.count, 0);
-            const expenseDays = 210;
+            const count = this.monthlyTrendRows.reduce((s, r) => s + (Number(r.count) || 0), 0) || this.allTransactions.length;
+            const expenseTxs = this.allTransactions.filter((t) => Number(t.amount) < 0);
+            const expenseDays = this.countExpenseDays();
             const balanceRate = income ? ((balance / income) * 100).toFixed(1) + "%" : "0%";
             const expenseIncomeRatio = income ? ((expense / income) * 100).toFixed(1) + "%" : "0%";
             const avgIncome = income / months;
             const avgExpense = expense / months;
             const avgBalance = balance / months;
-            const avgPerExpense = expenseRows.length ? expense / expenseRows.length : 0;
+            const avgPerExpense = expenseTxs.length ? expense / expenseTxs.length : 0;
             const dailyExpense = expense / 365;
 
             return {
@@ -511,10 +521,66 @@ export default {
             };
         },
         monthlyTrendRows() {
-            return MOCK_MONTHLY_TREND;
+            const list = this.apiMonthlyTrend;
+            if (!list || !list.length) return MOCK_MONTHLY_TREND;
+
+            let cumulative = 0;
+            let prevExpense = null;
+            return list.map((row, idx) => {
+                const income = Number(row.income) || 0;
+                const expense = Number(row.expense) || 0;
+                const balance = income - expense;
+                cumulative += balance;
+                const ratio = income ? ((expense / income) * 100).toFixed(1) + "%" : "0%";
+                let compareLast = "--";
+                if (prevExpense != null && prevExpense !== 0) {
+                    const diff = ((expense - prevExpense) / prevExpense) * 100;
+                    compareLast = `${diff >= 0 ? "+" : ""}${diff.toFixed(1)}%`;
+                }
+                prevExpense = expense;
+                return {
+                    monthText: `${idx + 1}月`,
+                    income,
+                    expense,
+                    balance,
+                    cumulative,
+                    expenseIncomeRatio: ratio,
+                    compareLast,
+                    count: 0,
+                };
+            });
         },
         crossRows() {
-            return MOCK_CROSS;
+            const txs = this.allTransactions;
+            if (!txs.length) return MOCK_CROSS;
+
+            const map = new Map();
+            let totalExpense = 0;
+            txs.forEach((t) => {
+                const amount = Number(t.amount) || 0;
+                if (amount >= 0) return;
+                const abs = Math.abs(amount);
+                totalExpense += abs;
+                const cid = t.category_id ?? "unknown";
+                const cname = getCategoryPath(this.categoryTree, t.category_id) || t.category_title || "未知分类";
+                if (!map.has(cid)) {
+                    map.set(cid, { categoryId: cid, categoryName: cname, months: Array(12).fill(0) });
+                }
+                const m = dayjs(t.occ_time).month();
+                const item = map.get(cid);
+                item.months[m] += abs;
+            });
+
+            return [...map.values()]
+                .map((row) => {
+                    const total = row.months.reduce((s, v) => s + v, 0);
+                    return {
+                        ...row,
+                        total,
+                        ratio: totalExpense ? ((total / totalExpense) * 100).toFixed(1) + "%" : "0%",
+                    };
+                })
+                .sort((a, b) => b.total - a.total);
         },
         monthTotals() {
             const totals = Array(12).fill(0);
@@ -529,38 +595,69 @@ export default {
             return this.monthTotals.reduce((s, v) => s + v, 0);
         },
         topExpenseRows() {
-            return MOCK_TOP;
+            const txs = this.allTransactions;
+            if (!txs.length) return MOCK_TOP;
+
+            const totalExpense = txs.reduce((s, t) => {
+                const a = Number(t.amount) || 0;
+                return a < 0 ? s + Math.abs(a) : s;
+            }, 0);
+
+            return txs
+                .filter((t) => Number(t.amount) < 0)
+                .sort((a, b) => Number(a.amount) - Number(b.amount))
+                .slice(0, 20)
+                .map((t) => {
+                    const abs = Math.abs(Number(t.amount) || 0);
+                    return {
+                        dateText: dayjs(t.occ_time).format("YYYY-MM-DD"),
+                        categoryText: getCategoryPath(this.categoryTree, t.category_id) || t.category_title || "未知分类",
+                        remark: t.remark,
+                        direction: "支",
+                        amount: abs,
+                        ratio: totalExpense ? ((abs / totalExpense) * 100).toFixed(1) + "%" : "0%",
+                    };
+                });
         },
         yoyRows() {
             return MOCK_YOY;
         },
-        detailRows() {
-            const tree = this.categoryTree;
-            const rows = this.transactions.map((t) => {
-                const amount = Number(t.amount) || 0;
-                const path = getCategoryPath(tree, t.category_id) || t.category_title || "未知分类";
-                return {
-                    id: t.id,
-                    dateText: dayjs(t.occ_time).format("YYYY-MM-DD"),
-                    categoryText: path,
-                    remark: t.remark,
-                    direction: amount >= 0 ? "收" : "支",
-                    signedAmount: Number(amount.toFixed(2)),
-                    dateRowspan: 0,
-                };
-            });
-
-            let i = 0;
-            while (i < rows.length) {
-                let j = i + 1;
-                while (j < rows.length && rows[j].dateText === rows[i].dateText) j++;
-                rows[i].dateRowspan = j - i;
-                i = j;
-            }
-            return rows;
+        // 指标卡
+        cardSaveRate() {
+            return this.summary.balanceRate;
         },
+        cardMaxMonth() {
+            const list = this.monthlyTrendRows;
+            if (!list.length) return "--";
+            const max = list.reduce((a, b) => (Number(b.expense) > Number(a.expense) ? b : a));
+            return `${this.year}年${String(list.indexOf(max) + 1).padStart(2, "0")}月`;
+        },
+        cardMinMonth() {
+            const list = this.monthlyTrendRows;
+            if (!list.length) return "--";
+            const min = list.reduce((a, b) => (Number(b.expense) < Number(a.expense) ? b : a));
+            return `${this.year}年${String(list.indexOf(min) + 1).padStart(2, "0")}月`;
+        },
+        cardMaxSingle() {
+            const top = this.topExpenseRows;
+            if (!top.length) return "--";
+            return formatAmountValue(top[0].amount);
+        },
+        cardAvgDaily() {
+            return formatAmountValue(this.summary.dailyExpense);
+        },
+        cardTop5() {
+            const expense = this.summary.expense;
+            if (!expense) return "0%";
+            const rank = this.apiExpenseRank.length
+                ? this.apiExpenseRank.map((r) => Number(r.totalAmount ?? r.amount) || 0)
+                : this.expenseCategoryRows.slice(0, 5).map((r) => r.amount);
+            const top5 = rank.slice(0, 5).reduce((s, v) => s + v, 0);
+            return ((top5 / expense) * 100).toFixed(1) + "%";
+        },
+        // 图表相关
         chartW() {
-            return 760; // SVG 逻辑宽度
+            return 760;
         },
         chartH() {
             return 220;
@@ -569,7 +666,6 @@ export default {
             return { top: 24, right: 12, bottom: 28, left: 46 };
         },
         barW() {
-            // 12 组，每组两根柱，组间留白
             const usable = this.chartW - this.chartPad.left - this.chartPad.right;
             const groupW = usable / 12;
             return Math.max(4, Math.floor(groupW * 0.28));
@@ -579,11 +675,9 @@ export default {
             this.monthlyTrendRows.forEach((r) => {
                 max = Math.max(max, Number(r.income) || 0, Number(r.expense) || 0);
             });
-            // 向上取整到“好看”的刻度
             if (max <= 0) return 1000;
             const pow = Math.pow(10, Math.floor(Math.log10(max)));
-            const ceil = Math.ceil(max / pow) * pow;
-            return ceil;
+            return Math.ceil(max / pow) * pow;
         },
         chartTicks() {
             const steps = 4;
@@ -593,15 +687,10 @@ export default {
             for (let i = 0; i <= steps; i++) {
                 const value = (max / steps) * i;
                 const y = this.chartPad.top + plotH - (value / max) * plotH;
-                ticks.push({
-                    value,
-                    y,
-                    label: this.compactAmount(value),
-                });
+                ticks.push({ value, y, label: this.compactAmount(value) });
             }
             return ticks;
         },
-        // 计算中位数，用于判断异常值
         medianValue() {
             const vals = [];
             this.monthlyTrendRows.forEach((r) => {
@@ -631,8 +720,6 @@ export default {
                 const expenseH = (expense / max) * plotH;
                 const incomeY = baseY - incomeH;
                 const expenseY = baseY - expenseH;
-
-                // 异常值：大于中位数 5 倍
                 const incomeOutlier = median > 0 && income > median * 5;
                 const expenseOutlier = median > 0 && expense > median * 5;
 
@@ -651,30 +738,94 @@ export default {
                 };
             });
         },
-        incomeLinePoints() {
-            return this.chartMonths
-                .map((m, i) => {
-                    const income = Number(this.monthlyTrendRows[i].income) || 0;
-                    const plotH = this.chartH - this.chartPad.top - this.chartPad.bottom;
-                    const baseY = this.chartH - this.chartPad.bottom;
-                    const y = baseY - (income / this.chartMax) * plotH;
-                    return `${m.incomeX + this.barW / 2},${y}`;
-                })
-                .join(" ");
-        },
-        expenseLinePoints() {
-            return this.chartMonths
-                .map((m, i) => {
-                    const expense = Number(this.monthlyTrendRows[i].expense) || 0;
-                    const plotH = this.chartH - this.chartPad.top - this.chartPad.bottom;
-                    const baseY = this.chartH - this.chartPad.bottom;
-                    const y = baseY - (expense / this.chartMax) * plotH;
-                    return `${m.expenseX + this.barW / 2},${y}`;
-                })
-                .join(" ");
+    },
+    watch: {
+        year: {
+            immediate: true,
+            handler() {
+                this.loadYearAll();
+            },
         },
     },
     methods: {
+        countExpenseDays() {
+            const txs = this.allTransactions;
+            if (!txs.length) return 210;
+            const set = new Set();
+            txs.forEach((t) => {
+                if (Number(t.amount) < 0) set.add(dayjs(t.occ_time).format("YYYY-MM-DD"));
+            });
+            return set.size;
+        },
+        async loadYearAll() {
+            if (!this.year) return;
+            this.innerLoading = true;
+            try {
+                const year = this.year;
+                const [statRes, catRes, monthRes, rankRes] = await Promise.all([
+                    GetStatistic({ sa: "s01", pt: "year", from: year }),
+                    GetChartCategory({ ct: "year", td: year, lg: 1 }),
+                    GetChartMonth({ ct: "year", td: year }),
+                    GetChartExpenseRank({ ct: "year", td: year, dt: 2, tn: 5 }),
+                ]);
+
+                this.apiSummary = statRes?.payload || null;
+                const catPayload = catRes?.payload || {};
+                this.apiIncomeList = catPayload.incomeList || [];
+                this.apiExpenseList = catPayload.expenseList || [];
+                this.apiMonthlyTrend = monthRes?.payload || [];
+                this.apiExpenseRank = rankRes?.payload?.list || [];
+
+                await this.loadYearTransactions(year);
+            } catch (err) {
+                console.error("加载年度数据失败", err);
+            } finally {
+                this.innerLoading = false;
+            }
+        },
+        async loadYearTransactions(year) {
+            try {
+                const from = dayjs(year + "-01-01")
+                    .startOf("year")
+                    .valueOf();
+                const to = dayjs(year + "-01-01")
+                    .endOf("year")
+                    .valueOf();
+                const allItems = [];
+                let page = 1;
+                let total = null;
+                let fetched = 0;
+
+                while (true) {
+                    const params = {
+                        ...convertToLimitOffset(page, PAGE_SIZE),
+                        from,
+                        to,
+                        sort: "occ_at",
+                        order: "asc",
+                    };
+                    const res = await withDelay(() => GetTransactions(params), 200);
+                    const items = res.payload?.items || [];
+                    const pageTotal = Number(res.payload?.page_info?.total);
+                    if (Number.isFinite(pageTotal)) total = pageTotal;
+                    allItems.push(...items);
+                    fetched += items.length;
+                    if (items.length === 0) break;
+                    const hasMore = total != null ? fetched < total : items.length === PAGE_SIZE;
+                    if (!hasMore) break;
+                    page += 1;
+                }
+
+                allItems.forEach((item) => {
+                    item.category_title = getCategoryPath(this.categoryTree, item.category_id) || "未知分类";
+                });
+
+                this.apiTransactions = allItems;
+            } catch (e) {
+                console.error("加载年度明细失败", e);
+                this.apiTransactions = [];
+            }
+        },
         formatAmount(val) {
             return formatAmountValue(val);
         },
@@ -700,7 +851,12 @@ export default {
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
-/* 6 个指标卡片 */
+.table-title {
+    text-align: center !important;
+    font-weight: 700;
+    font-size: 13px;
+}
+
 .stat-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -733,7 +889,6 @@ export default {
     font-variant-numeric: tabular-nums;
 }
 
-/* 柱状图 */
 .month-chart {
     width: 100%;
     height: auto;
@@ -758,31 +913,16 @@ export default {
     vertical-align: middle;
 }
 
-/* 收入：白底黑边 */
 .chart-legend .lg.income {
     background: #fff;
     border: 1.2px solid #000;
 }
 
-/* 支出：黑白斜线纹理 */
 .chart-legend .lg.expense {
     background: repeating-linear-gradient(-45deg, #000 0, #000 1px, #fff 1px, #fff 4px);
     border: 1.2px solid #000;
 }
 
-/* 收入趋势：实线 */
-.chart-legend .lg.line-income {
-    height: 0;
-    border-top: 2px solid #000;
-}
-
-/* 支出趋势：虚线 */
-.chart-legend .lg.line-expense {
-    height: 0;
-    border-top: 2px dashed #000;
-}
-
-/* 交叉表：15 列，固定布局 + 小字号避免溢出 */
 .cross-table {
     table-layout: fixed;
     width: 100%;
@@ -798,14 +938,12 @@ export default {
     white-space: nowrap;
 }
 
-/* 交叉表首列稍微宽一点，其余 14 列均分 */
 .cross-table th:first-child,
 .cross-table td:first-child {
     width: 52px;
     text-align: left;
 }
 
-/* 交叉表数值列右对齐 */
 .cross-table .num {
     text-align: right;
     font-variant-numeric: tabular-nums;
